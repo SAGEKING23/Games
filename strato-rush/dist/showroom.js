@@ -1,17 +1,30 @@
+import {stance} from './gear.js'
 import {spin,fleet} from './fleet.js'
 import * as T from './three.module.min.js'
-export function makeShowroom(renderer,plane,aircraft,fit,$){
- const room=new T.Scene(),eye=new T.PerspectiveCamera(36,1,.1,150)
- room.background=new T.Color(0x0c2033);room.fog=new T.FogExp2(0x102338,.024)
- const hemi=new T.HemisphereLight(0xffffff,0x647fa8,2.25);room.add(hemi)
- for(let [x,y,z,color] of [[6,9,-5,0xfff0dc],[-6,4,8,0x87ddff]]){
- let light=new T.DirectionalLight(color,2.4);light.position.set(x,y,z);room.add(light)}
- let floor=new T.Mesh(new T.CylinderGeometry(9,9.4,.35,96),new T.MeshStandardMaterial({color:0x334d62,metalness:.28}));floor.position.y=-2.2;room.add(floor)
- const grid=new T.GridHelper(100,80,0x3b6381,0x284257);grid.position.y=-2.44;room.add(grid)
- for(let r of [7.8,8.1]){
- let ring=new T.Mesh(new T.RingGeometry(r,r+.06,96),new T.MeshBasicMaterial({color:r<8?0xffda31:0x79cbde}))
- ring.rotation.x=-Math.PI/2;ring.position.y=-2;room.add(ring)}
- let angle=2.37,elevation=.43,drag=null,zoom=1,active=false,model
+export function makeShowroom(renderer,plane,aircraft,fit,$,season){
+ const room=new T.Scene(),eye=new T.PerspectiveCamera(28,1,.1,150)
+ const photo=new T.TextureLoader().load('./bay.webp')
+ photo.colorSpace=T.SRGBColorSpace
+ room.background=photo
+ room.add(new T.HemisphereLight(0xe1f1ff,0x99908a,1.42))
+ for(const [x,y,z,color,power] of [[4,6,5,0xfff0dc,3.1],[-6,3,-6,0xdaecff,.7]]){
+  const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);room.add(light)
+ }
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=256
+ const ctx=canvas.getContext('2d'),fade=ctx.createRadialGradient(128,128,0,128,128,128)
+ fade.addColorStop(0,'#071121e0');fade.addColorStop(.68,'#0b152795');fade.addColorStop(1,'#07112100')
+ ctx.fillStyle=fade;ctx.fillRect(0,0,256,256)
+ const shadows=new T.Group(),map=new T.CanvasTexture(canvas)
+ map.colorSpace=T.SRGBColorSpace
+ function shade(w,h,x,z){
+  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(x,-2,z);shadows.add(mesh)
+ }
+ shade(6,18,-.7,-.4);shade(14,7,-.9,1.1)
+ for(const x of [-1.5,0,1.5])shade(1.9,2.2,x,x?.45:-2.95)
+ room.add(shadows)
+ let angle=3.96,elevation=.21,drag=null,zoom=1,active=false,model,lastDegree
  const pad=$('spin')
  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}
  pad.onpointermove=e=>{if(!drag)return;angle-=(e.clientX-drag[0])*.009;elevation=T.MathUtils.clamp(elevation+(e.clientY-drag[1])*.007,.05,1.45);drag=[e.clientX,e.clientY]}
@@ -19,34 +32,75 @@ export function makeShowroom(renderer,plane,aircraft,fit,$){
  pad.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom+e.deltaY*.0007,.68,1.45)}
  function refresh(){
  const id=$('air').selectedIndex,s=aircraft()
- fit(false,s.heli);if(model)room.remove(model)
- model=plane.clone();model.position.set(0,.6,0);model.rotation.set(0,0,0);model.visible=true;room.add(model)
- $('count').textContent='STRATO RUSH   /   '+String(id+1).padStart(2,'0')+' OF '+fleet.length+'   /   '+s.role
+ fit(true,s.heli)
+ if(model)room.remove(model)
+ model=plane.clone();model.position.set(0,0,0);model.rotation.set(0,0,0);model.visible=aircraft.ready()
+ // Keep the parked preview independent of engine effects and flight gear animation.
+ model.children[1].visible=false
+ const gear=model.children[0]
+ for(const hub of gear.children)if(hub.geometry.type==='CylinderGeometry'){
+  if(hub.geometry.parameters.radiusTop>.1)hub.scale.set(1.21,1.08,1.21)
+  else hub.scale.set(1.35,1,1.35)
+ }
+ for(const wheel of gear.children)if(wheel.geometry.type==='TorusGeometry')wheel.scale.set(1,1,1.6)
+ if(stance[s.id])model.position.y=stance[s.id]-2
+ shadows.visible=model.visible
+ shadows.children.slice(2).forEach(m=>m.visible=!s.heli&&!stance[s.id])
+ if(model.visible&&s.heli)model.position.y=-2-new T.Box3().setFromObject(model.children.at(-1)).min.y
+ room.add(model)
+ $('count').textContent=s.role+' · '+(s.heli?'Helicopter':s.role==='Transport'?'Heavy airlift':'Fixed wing')
+ $('seasonScore').textContent=season.points
+ $('funds').textContent=$('balance').textContent.split(' ')[0]
+ $('modelName').textContent=$('modelTag').textContent=s.name
+ $('readyText').textContent=aircraft.ready()?(season.health[id]?'Ready for deployment':'Repair required'):''
+ $('plan').src='./fleet/'+s.id+'.webp'
+ $('testFlight').disabled=!aircraft.ready()||!season.health[id]
+ $('modelStats').replaceChildren()
+ for(const [label,value,max,units] of [['Speed',Math.round(s.cruise*3.6),450,' km/h'],['Agility',Math.round(s.turn/1.11*100),100,'%'],['Boost',Math.round(s.boost*3.6),770,' km/h'],['Armor',season.health[id],100,'%']]){
+  const div=document.createElement('div')
+  div.innerHTML=label+'<section><i style="--level:'+value/max*100+'%"></i><b>'+value+units+'</b></section>'
+  $('modelStats').append(div)
+ }
  cards.forEach((b,i)=>b.setAttribute('aria-pressed',i===id))
  const bar=$('lineup')
- bar.scrollLeft=cards[id].offsetLeft-bar.offsetLeft-(bar.clientWidth-cards[id].offsetWidth)/2
- $('modelName').textContent=s.name
- $('modelStats').textContent=Math.round(s.cruise*3.6)+' km/h cruise   ·   '+Math.round(s.boost*3.6)+' km/h base boost   ·   '+(s.heli?'B to hover':Math.round(s.turn*90)+' handling')
+ if(!$('studio').classList.contains('all'))bar.scrollLeft=cards[id].offsetLeft-(bar.clientWidth-cards[id].offsetWidth)/2
  $('finishName').textContent=$('paint').selectedOptions[0].text
  }
  const cards=fleet.map((s,i)=>{
  const b=document.createElement('button'),img=document.createElement('img')
- img.src='./fleet/'+s.id+'.png';img.alt='';b.title=s.name;b.setAttribute('aria-label',s.name);b.append(img)
- b.onclick=()=>{if(i!==$('air').selectedIndex||!aircraft.ready())choose('air',i-$('air').selectedIndex)}
+ img.src='./fleet/'+s.id+'.webp';img.alt='';b.title=s.name;b.setAttribute('aria-label',s.name);b.append(img,s.name)
+ b.onclick=()=>{grid(false);if(i!==$('air').selectedIndex||!aircraft.ready())choose('air',i-$('air').selectedIndex)}
  $('lineup').append(b);return b
  })
  $('air').addEventListener('modelready',()=>{if(active)refresh()})
  function choose(id,delta){let el=$(id);el.selectedIndex=(el.selectedIndex+delta+el.length)%el.length;el.dispatchEvent(new Event('change'));refresh()}
  $('earlier').onclick=()=>choose('air',-1);$('later').onclick=()=>choose('air',1);$('repaint').onclick=()=>choose('paint',1)
- function open(){active=true;$('studio').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;refresh()}
+ function grid(all){
+  $('studio').classList.toggle('all',all)
+  $('bayTab').setAttribute('aria-pressed',!all)
+  $('fleetTab').setAttribute('aria-pressed',all)
+  if(!all){const card=cards[$('air').selectedIndex],bar=$('lineup');bar.scrollLeft=card.offsetLeft-(bar.clientWidth-card.offsetWidth)/2}
+ }
+ $('fleetTab').onclick=()=>grid(true)
+ $('bayTab').onclick=()=>grid(false)
+ function open(){active=true;$('studio').hidden=false;$('hud').hidden=true;$('overlay').hidden=true;grid(false);refresh()}
  function close(){active=false;$('studio').hidden=true;$('hud').hidden=false;$('overlay').hidden=false}
  function draw(dt){
- if(!drag)angle+=dt*.14
- if(model)for(const part of model.children)spin(part,dt*.18)
- eye.aspect=innerWidth/innerHeight;eye.updateProjectionMatrix()
- const d=Math.max(26,28/eye.aspect)*zoom
- eye.position.set(Math.sin(angle)*d*Math.cos(elevation),d*Math.sin(elevation),Math.cos(angle)*d*Math.cos(elevation))
- eye.lookAt(0,-.65,0);renderer.render(room,eye)
+  if(model)for(const part of model.children)spin(part,dt*.18)
+  const w=innerWidth,h=innerHeight,r=w/h,portrait=r<.95
+  photo.repeat.set(Math.min(1,r/(16/9)),Math.min(1,16/9/r))
+  photo.offset.set((1-photo.repeat.x)*.55,(1-photo.repeat.y)*.5)
+  eye.setViewOffset(w,h,-w*(portrait?0:.048),-h*(portrait?-.065:.048),w,h)
+  const d=Math.max(17,(portrait?32:56)/r)*zoom
+  eye.position.set(Math.sin(angle)*d*Math.cos(elevation),d*Math.sin(elevation),Math.cos(angle)*d*Math.cos(elevation))
+  eye.lookAt(0,0,0)
+  const deg=(Math.round(angle*180/Math.PI)%360+360)%360
+  if(lastDegree!==deg){
+   lastDegree=deg
+   $('azimuth').firstElementChild.textContent=deg+'°'
+   $('azimuth').lastElementChild.innerHTML=[-30,0,30].map(i=>'<span>'+String((deg+i+360)%360).padStart(3,'0')+'</span>').join('')
+  }
+  renderer.render(room,eye)
  }
  return {get active(){return active},open,close,draw}
 }

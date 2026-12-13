@@ -53,6 +53,7 @@ export function airport(scene){
  field.add(m)}
  return field
 }
+import {gearPose} from './gear.js'
 export function fittings(plane){
  let gear=new T.Group();plane.add(gear)
  const metal=new T.MeshStandardMaterial({color:0x768796,metalness:.65,roughness:.31}),rubber=new T.MeshLambertMaterial({color:0x121823}),black=new T.MeshLambertMaterial({color:0x213548})
@@ -66,7 +67,8 @@ export function fittings(plane){
  let extension=0
  return (down,heli,dt)=>{
   extension=dt===undefined?Number(down):Math.min(1,Math.max(0,extension+(down?1:-1)*dt*.9))
-  gear.visible=extension>.025&&!heli
+  const native=gearPose(plane.children.find(m=>m.userData.nativeGear&&m.visible),extension)
+  gear.visible=!native&&extension>.025&&!heli
   gear.rotation.x=-(1-extension)*1.35;gear.scale.y=Math.max(.02,extension)
   gear.position.y=(1-extension)*.3
  }

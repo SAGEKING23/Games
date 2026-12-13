@@ -90,3 +90,11 @@ The helicopter rescue mode selects the MD 500 if needed. Fly to the pickup, pres
 Select Cape Town International, O.R. Tambo or Wonderboom in the area menu. Switch from Free Flight to Land using the mode arrows. G deploys gear, A/D correct the assisted approach and B brakes after touchdown. Stopping on the strip earns 120 credits. The guided approach is a game mechanic shared across the fleet.
 
 Six regions now use 1620 × 1620 Sentinel-2 surface textures, OSM-based groves, and 650 road segments per region with simulated traffic. Groves use instancing and distance thinning. Traffic updates at reduced rates, and terrain and building LOD changes are checked after 60 m of movement or a graphics tier change. Static maps are snapshots. Live weather requests the selected South African region centre from Open-Meteo every 15 minutes. Unavailable or stale reports fall back to simulated weather and retry after two minutes.
+
+## Hangar and flight instruments
+
+The lobby uses a fixed hangar illustration based on the supplied menu art. The aircraft specification card and 3D showroom reflect the equipped aircraft. Rank advances every five finishes. Flight records are stored locally.
+
+C cycles cockpit, unobstructed first person and chase view. H toggles the HUD. Camera preferences persist on this device. The cockpit and clear view share a flight display. The yellow diamond on the moving map marks the current objective or a nearby landmark. The lower strip tracks progress in races and rescues, approach distance when landing at a mapped airport, and boost in free flight.
+
+The cockpit renderer caches the frame and console for each active aircraft and screen size. Live gauges and the flight display are drawn independently of WebGL resolution. The 17 layouts are stylised interpretations for gameplay. They are not exact cockpit replicas.

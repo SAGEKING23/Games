@@ -1,0 +1,160 @@
+@font-face{font-family:Flight;src:url(ui.ttf);font-display:swap}
+body{--y:#ffca46;--ice:#a8ebff;--edge:2.75vw;--line:#b9dcf653;background:#081522;font-family:Flight,Arial,sans-serif}
+button,select,dialog,option{font-family:Flight,Arial,sans-serif}
+button:focus-visible,select:focus-visible{outline:2px solid white;outline-offset:3px}
+#hud{background:linear-gradient(#02142657,transparent 20%,transparent 75%,#00132660)}
+body:not(.flying) #hud{background:linear-gradient(90deg,#02091275,transparent 43%),linear-gradient(0deg,#000b16ad,transparent 29%,transparent 83%,#01101b6b),url(hangar.webp) 56% 50%/cover}
+#bottom,#hangar,#mission,#cup,#cargo,#hint,body:not(.flying) :is(#comp,#airUI,#toggleHUD,#pause,#credit),.flying #home{display:none}
+#canopy,#instruments{pointer-events:none}
+body:not(.flying) :is(#canopy,#instruments){display:none}
+header{left:var(--edge);top:4.5%;font-size:min(3.42vw,6.5vh);letter-spacing:-.048em;gap:.65vw;color:#fff;line-height:1}
+header svg{fill:var(--y);width:1.4em;height:1em}
+nav{right:var(--edge);top:4.5%;gap:.55vw}
+nav button, #pilot>div,#launch select,#modes,#specCard,.glass{border:1px solid var(--line);background:linear-gradient(120deg,#162532d9,#081621d9);border-radius:3px;box-shadow:0 2px 8px #0003}
+nav button{width:min(3.2vw,5.8vh);height:min(3.2vw,5.8vh);color:var(--ice);padding:0}
+nav button:hover,#modes button:hover,#specCard:hover{background-color:#2e6080;border-color:var(--y)}
+nav button svg{width:58%;height:58%;fill:#e6f6ff}
+#pilot{position:absolute;top:4.5%;right:calc(var(--edge) + min(9.6vw,17.4vh) + 2.6vw);display:flex;gap:.8vw}
+#pilot>div{transform:skew(-14deg);padding:0 1.3vw;display:flex;align-items:center;gap:.55vw;height:min(3.2vw,5.8vh);font-size:min(1.42vw,2.8vh)}
+#pilot span,#pilot svg{transform:skew(14deg)}
+#pilot svg{width:1.3em;fill:var(--y)}
+#rank{font-size:.8em;min-width:6vw}#rank:after{content:'';display:block;margin-top:3px;height:4px;background:linear-gradient(90deg,var(--y) var(--earned),#ffffff30 var(--earned))}
+#coins{color:#ffda73}
+#side{position:absolute;left:var(--edge);top:20%;display:grid;width:min(30vw,58vh);border-left:2px solid #c0d8e562;background:linear-gradient(90deg,#050d16d9,#050d169e 70%,transparent)}
+#side button{background:none;border:0;border-radius:0;font:normal min(2vw,3.6vh)/1 Flight;text-transform:uppercase;text-align:left;padding:0 1.4vw;height:6.8vh;text-shadow:0 1px 6px #000;position:relative}
+#side button:first-child,#side:has(button:hover) button:hover,#side button:focus-visible{background:linear-gradient(90deg,#eba72c8c,#db991d2e 70%,transparent)}
+#side:has(button:hover) button:not(:hover){background:none}
+#side button:is(:first-child,:hover,:focus-visible):before{content:'';position:absolute;inset:0 auto 0 -2px;width:3px;background:#ffda65;box-shadow:0 0 13px #ffc43d}
+#side:has(button:hover) button:not(:hover):before{display:none}
+#specCard{bottom:4.4%;left:var(--edge);position:absolute;padding:0;width:28vw;max-width:56vh;text-transform:uppercase;text-align:left;font:normal min(1.16vw,2.1vh) Flight}
+#specCard>div{padding:.7vh .85vw;display:flex;justify-content:space-between;background:#ffffff14}
+#craftName{color:#c8d6e0}
+#specCard section{height:15.5vh;display:flex;align-items:center;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:12px 12px}
+#specCard figure{width:45%;margin:0;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;position:relative;height:90%;border-right:1px solid #9ac3e333}
+#sil{height:13vh;width:92%;object-fit:contain;filter:drop-shadow(0 4px 2px #0008)}
+#specs{flex:1;margin:0 4%;text-transform:none}
+#specs div,.glass div{display:flex;justify-content:space-between;gap:.8vw;line-height:1.45;color:#c2d0d8}
+#specs span,.glass span{color:white}
+#launch{right:var(--edge);left:auto;bottom:4.4%;transform:none;display:flex;align-items:center;gap:1vw;padding-top:11vh}
+#launch #area,#modes{margin:0;height:5.6vh;font:normal min(1.35vw,2.5vh) Flight;letter-spacing:.01em;border-radius:2px;min-width:15vw;text-align:center;text-transform:uppercase}
+#modes{justify-content:space-between;min-width:18vw}
+#modes button{height:100%;line-height:1;padding:0 1vw;font:normal 1.55em Flight}
+#launch #go{position:absolute;right:.8vw;bottom:8vh;background:linear-gradient(115deg,#ffc32e,#ffe385 50%,#ffbf21);color:#211a0f;border:2px solid #ffe37c;box-shadow:0 0 20px #ffa90977,inset 0 0 10px #fff3;font:700 min(2.35vw,4.1vh) Flight;letter-spacing:-.02em;padding:1.2vh 3vw;transform:skew(-16deg);border-radius:3px;min-width:22vw}
+#go span{display:block;transform:skew(16deg)}
+#launch #go:hover{filter:brightness(1.13)}
+#msg{top:16%;text-shadow:0 2px 5px #001;background:#041522da;width:auto;padding:8px 14px;max-width:62%}
+#msg:empty{display:none}
+body:not(.flying) #msg{top:12%}
+dialog{border-radius:5px;background:linear-gradient(140deg,#172c39f7,#08131ffb);border-top:3px solid var(--y)}
+dialog strong{font:normal 1.55rem Flight}
+#entries section{margin:10px 0;display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
+.flying header{font-size:min(2.1vw,4vh);top:5%}
+.flying nav{top:10.2%;gap:.4vw}
+.flying nav button{width:clamp(24px,2vw,40px);height:clamp(24px,2vw,40px);background:#092439bd;border-color:#bcdeec44}
+.flying #toggleHUD{width:auto;padding:0 9px;font:normal 13px Flight}
+#comp{display:flex;flex-direction:column-reverse;top:4%;width:31%;color:var(--ice);align-items:center}
+#tape{width:100%;margin-top:12px;height:27px;font:normal 13px Flight}
+#tape span{bottom:0}#tape:after{top:0;bottom:auto;background:repeating-linear-gradient(90deg,#bdefff 0 1px,transparent 1px 6px)}
+#hd{padding:1px 10px;border:1px solid #a8ebff92;background:#07203599;color:#fff;font:normal min(1.5vw,2.6vh) Flight;border-radius:4px;position:relative}
+#hd:after{content:'';border:6px solid transparent;border-top-color:var(--y);position:absolute;top:105%;left:calc(50% - 6px)}
+#airUI{font:normal clamp(12px,1.14vw,22px)/1.38 Flight;text-transform:uppercase;text-shadow:0 2px 5px #081827}
+#airUI>*{position:absolute}
+#flightTitle{top:10%;left:var(--edge);border-top:1px solid var(--line);padding-top:5px}
+#flightTime{right:var(--edge);top:4.5%;display:flex;gap:.8vw;font-size:1.38em}
+#flightTime span{background:#072035c9;padding:.12em .48em;border-radius:4px}
+#leftLow{left:var(--edge);bottom:17%;line-height:1.6}
+#boostBar{width:12vw;transform:skew(-18deg);height:1.2em;padding:2px;border:1px solid #abedff;background:#0f4a6bbb;border-radius:3px;margin:.25em 0 .8em}
+#boostBar div{height:100%;background:repeating-linear-gradient(90deg,#ffd33e 0 7px,transparent 7px 9px)}
+#mapSide{right:var(--edge);bottom:17%;text-align:right}
+#radar{position:static;width:min(12vw,19vh);height:min(11vw,18vh);border-radius:6px;border:1px solid #b7eafea1;background:#051f31be;display:block;margin:0 0 5px auto}
+.glass{bottom:4%;padding:.6em .9em;min-width:16vw;border:1px solid #87d6ee9e;border-radius:6px;background:#071d30cf}
+#flightData{left:var(--edge)}
+.glass div{color:var(--ice)}
+#objective{right:var(--edge);color:#ffda68;border-color:#ffda68;max-width:24%;min-width:21%;min-height:4.8em}
+#objective div{border-top:1px solid #fff4;margin-top:.3em}
+#routeBar{bottom:4%;left:50%;transform:translateX(-50%);text-align:center;color:#fff;width:23vw;padding:1.1em 2vw .7em;background:linear-gradient(#12385855,#092237e8);clip-path:polygon(0 0,50% 9%,100% 0,96% 100%,4% 100%)}
+#sector{font-size:1.32em}
+#routeBar:before,#routeBar:after{content:'❬';position:absolute;left:4%;color:#ffda56;font-size:1.9em;top:22%}
+#routeBar:after{content:'❭';left:auto;right:4%}
+#routeBar div{height:10px;border:1px solid #92e9ff;padding:2px;margin-top:6px;border-radius:5px}
+#routeBar i{display:block;height:100%;background:#ffce4c;box-shadow:0 0 7px #ffc02b}
+#controls{bottom:15%;gap:.3vw}
+#controls button{font:normal clamp(10px,.9vw,16px) Flight;border-radius:2px;padding:5px 9px}
+#controls .on{background:#ffda55}
+#credit{font-size:10px;opacity:.85}
+#guide{top:18%}
+.flying #msg{top:24%}
+.clean :is(#airUI,#comp,#controls,header,#credit){display:none}
+#perf{top:1%;left:40%}
+@media(max-width:850px),(max-height:590px){
+ #airUI{font-size:11px}#flightTime{font-size:1.1em}#controls{bottom:18%}#sector{font-size:1em}#routeBar{padding:.6em 2vw}
+ #objective{min-width:25vw;max-width:29vw}#leftLow,#mapSide{bottom:23%}
+ #mapSide{max-width:25vw}#guide{top:18%;font-size:11px}#comp{top:2%}#tape{height:22px;font-size:10px}
+ #credit{font-size:8px}#flightTitle{font-size:10px}
+}
+@media(pointer:coarse){
+ #leftLow{bottom:3%}#mapSide{bottom:3%}#flightData,#objective,#routeBar{display:none}
+ #touch{bottom:4%;padding:0 2%}#leftLow{left:calc(4% + 120px)}#mapSide{right:calc(4% + 138px)}
+ #controls{bottom:3vh}#radar{width:12vw;height:11vw}#windInfo{display:none}
+}
+@media(max-height:480px){
+ #controls{bottom:2%}#routeBar,#loads,#windInfo{display:none}
+ #leftLow,#mapSide{bottom:20%}#flightData,#objective{bottom:3%;font-size:10px}
+ #guide{top:22%;padding:3px 7px}#msg{font-size:10px}
+ #side button{font-size:4.1vh}#launch #area,#modes{font-size:3vh;height:8vh}#launch #go{bottom:11vh}
+ #pilot>div,nav button{height:8vh}nav button{width:8vh}#pilot{right:calc(24vh + 6vw)}
+ #specCard{font-size:2.5vh;width:32vw;max-width:none}
+}
+@media(max-aspect-ratio:1/1){
+ body:not(.flying) #hud{background-size:cover,cover,auto 80%;background-position:center,center,62% 15%;background-repeat:no-repeat;background-color:#09131c}
+ header{font-size:6vw;top:3%}nav{top:3%}nav button{width:7vw;height:7vw}
+ #pilot{left:4%;right:auto;top:9%;gap:2vw}#pilot>div{font-size:3vw;height:6vw;padding:0 3vw}
+ #side{top:19%;width:52vw}#side button{height:5.7vh;font-size:4vw;padding-left:3vw}
+ #specCard{bottom:19%;width:94%;max-width:none;font-size:min(3.2vw,1.8vh)}#specCard section{height:11vh}#sil{height:9vh}
+ #specCard figure{width:35%}#specs{display:grid;grid-template-columns:1fr 1fr;gap:1vw;column-gap:4vw}
+ #launch{bottom:3%;width:94%;justify-content:space-between;padding:0}
+ #launch #area,#modes{width:49%;font-size:3.3vw;letter-spacing:0;height:5vh;padding:0}
+ #launch #go{bottom:7vh;right:2%;width:96%;font-size:min(5vw,3vh)}
+ .flying header{font-size:3.5vw;top:3%}#flightTitle{top:7%;max-width:32vw}#flightTime{top:3%;font-size:2.7vw}#flightTime span+span{display:none}
+ .flying nav{top:8%;gap:1vw}#hd{font-size:13px}#comp{top:3%}
+ #mapSide{bottom:24%;right:3vw}#radar{width:22vw;height:20vw}#leftLow{bottom:24%;left:3vw}
+ #boostBar{width:23vw}#routeBar,#flightData,#objective{display:none}#controls{bottom:18%}#credit{font-size:8px}#guide{top:15%;max-width:90%;width:max-content}
+}
+@media(min-width:761px) and (min-height:501px) and (pointer:fine){
+ .interior #controls{top:calc(10% + 38px);left:var(--edge);bottom:auto;transform:none}
+ .interior #routeBar{bottom:.5%;padding:.3em 2vw .45em;width:22%;background:linear-gradient(#102939d9,#051321)}
+ .interior #sector{font-size:1.05em}
+ .interior #routeBar div{height:7px;padding:1px;margin-top:2px}
+ .interior #routeBar:after,.interior #routeBar:before{top:5%;font-size:1.5em}
+}
+@media(pointer:coarse) and (min-aspect-ratio:1/1){
+ #leftLow{bottom:4%;left:calc(3vw + 120px)}#mapSide{right:calc(4vw + 138px);bottom:4%}
+ #boostBar{margin-bottom:0}#loads{display:none}
+ #controls{bottom:3%;gap:1px}#controls button{padding:6px}
+}
+@media(pointer:coarse) and (max-width:900px) and (orientation:landscape){
+ #controls{bottom:2%;gap:2px}
+ #leftLow{left:3%;bottom:39%}#mapSide{right:3%;bottom:39%}
+ #radar{width:10vw;height:9vw}
+ #touch{bottom:1%}
+ #boostText{font-size:9px}#boostText b{display:none}
+ #guide{top:17%}
+}
+@media(pointer:coarse) and (max-width:700px) and (orientation:landscape){
+ #mapSide,#leftLow{display:none}
+}
+@media(max-aspect-ratio:1/1) and (pointer:fine){#controls{bottom:6%}}
+@media(max-width:600px){
+ #guide{top:17%}#side{width:63vw}
+ #launch select#area{padding:0;letter-spacing:0}
+ #specs{margin:0 2%;column-gap:2vw}
+ #specCard figure{width:26%}
+ #specs div{flex-direction:column;line-height:1.1}
+}
+
+#guide{z-index:1}
+@media (pointer:fine) and (min-width:760px){
+ .interior #routeBar{max-height:5vh;padding-block:.2vh}
+ .interior #sector{font-size:min(1.8vh,1.1vw)}
+ .interior #routeBar div{margin-top:1px}
+}

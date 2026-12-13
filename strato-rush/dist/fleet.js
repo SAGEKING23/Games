@@ -1,3 +1,4 @@
+import {separateGear} from './gear.js'
 import {rigWings} from './systems.js'
 import * as T from './three.module.min.js'
 
@@ -64,6 +65,7 @@ export async function loadModel(id){
   }
  }))
  if(offset!==buf.byteLength)throw Error('Malformed aircraft')
+ separateGear(root,id)
  return root
 }
 export function spin(group,dt){

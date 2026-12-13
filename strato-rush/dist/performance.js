@@ -77,10 +77,10 @@ export function skyPass(renderer,sky,material){
  uniforms:{clouds:{value:null},extent:{value:new T.Vector2()}},
  vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'uniform sampler2D clouds;uniform vec2 extent;void main(){gl_FragColor=texture2D(clouds,gl_FragCoord.xy/extent);}'})
- return (camera,high,time)=>{
+ return (camera,high,time,low)=>{
   const target=buffers[frame%2],previous=buffers[1-frame%2]
   const size=renderer.getDrawingBufferSize(composite.uniforms.extent.value)
-  const scale=Math.min(high?.72:.48,(high?1350:860)/Math.max(size.x,size.y))
+  const scale=Math.min(high?.62:low?.32:.44,(high?1350:860)/Math.max(size.x,size.y))
   target.setSize(Math.max(1,Math.round(size.x*scale)),Math.max(1,Math.round(size.y*scale)))
   const reuse=previous.width===target.width&&previous.height===target.height&&
     time-lastTime<.12&&rotation.angleTo(camera.quaternion)<.19&&

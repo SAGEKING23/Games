@@ -172,7 +172,7 @@ T.TextureLoader.prototype.loadAsync=async()=>new T.Texture()
 const game=readFileSync(new URL('./dist/game.js',import.meta.url),'utf8')
 const testApproach=new Function('area','T','dynamics','spec','down','stop','wind',`
 "use strict"
-const strip=area.desc.strips[0],mode=6,ground=area.ground,aircraft=()=>spec,flight=dynamics(),direction=new T.Vector3(),pos=new T.Vector3(strip.x-1950*strip.u,area.field.height+150,strip.z-1950*strip.v)
+const rank={wind:1,boost:1},sortie=null,strip=area.desc.strips[0],mode=6,ground=area.ground,aircraft=()=>spec,flight=dynamics(),direction=new T.Vector3(),pos=new T.Vector3(strip.x-1950*strip.u,area.field.height+150,strip.z-1950*strip.v)
 const {max,min,cos,sin,abs}=Math,clamp=(v,a=0,b=1)=>min(b,max(a,v)),mix=(a,b,t)=>a+(b-a)*t,keys={},mods=[0,0,0],health=()=>100,beep=()=>{},switches=()=>{},finish=ok=>{result=ok?'ok':reason}
 let rolling=false,report=null,telemetry={},trip=null,elapsed=0,bank=0,pitch=0,speed=70,yaw=strip.yaw,dx=0,dy=0,task=null,clock=0,wet=.2,locked=false,braking=false,boost=1,throttle=1,prevZ,damageTimer=0,fireDelay=0,result=null,reason=''
 ${game.slice(game.indexOf('function step(dt)'),game.indexOf('function screen(v)'))}
@@ -234,3 +234,105 @@ await new Promise(resolve=>setTimeout(resolve,10))
 assert.equal(offline.status,'Simulated')
 globalThis.fetch=network
 console.log('51 assisted landings, gear failures, weather cache and offline fallback passed')
+
+import {cockpitArt, layouts} from './dist/cockpits.js'
+assert.equal(new Set(specs.map(s=>JSON.stringify(layouts[s.id]))).size,17)
+let depth=0
+const mock=new Proxy({
+ save(){depth++},restore(){assert(depth>0);depth--},
+ createLinearGradient(){return {addColorStop(){}}}
+},{get:(o,k)=>o[k]??((...args)=>{for(const a of args)if(typeof a==='number')assert(Number.isFinite(a))})})
+const panel=cockpitArt({getContext:()=>mock},mock)
+for(const spec of specs){
+ for(const [width,height] of [[1344,756],[390,844]]){
+  panel(spec,width,height,spec.cruise,450,.5,.1,2,{climb:8,gLoad:1.1},115)
+  assert.equal(depth,0)
+ }
+}
+console.log('17 unique instrument layouts passed drawing checks at two screen sizes')
+
+import {tiers,passport,routeMission} from './dist/missions.js'
+import {separateGear,gearPose,stance} from './dist/gear.js'
+import {volume} from './dist/scenery.js'
+for(const id of Object.keys(stance)){
+ const bytes=gunzipSync(readFileSync(new URL('./dist/fleet/'+id+'.bin',import.meta.url)))
+ let cursor=bytes.indexOf(10)+1
+ const model=new T.Group()
+ let total=0
+ for(const [n,count,size] of JSON.parse(bytes.subarray(0,cursor).toString())){
+  const g=new T.BufferGeometry()
+  cursor+=n*10
+  g.setIndex(Array.from({length:count},(_,i)=>bytes.readUInt32LE(cursor+i*4)))
+  total+=count;cursor+=count*4+size
+  model.add(new T.Mesh(g))
+ }
+ separateGear(model,id)
+ const legs=model.children.filter(m=>m.name==='undercarriage')
+ assert(legs.length>0&&legs.length<model.children.length)
+ assert.equal(model.children.reduce((sum,o)=>sum+o.geometry.index.count,0),total)
+ for(const level of [0,.5,1]){
+  assert(gearPose(model,level))
+  assert(legs.every(m=>m.visible===!!level&&m.scale.y<=1))
+  assert(model.children.filter(m=>!legs.includes(m)).every(m=>m.visible))
+ }
+}
+const logbook=passport(storage)
+logbook.setTier(2)
+for(const tier of tiers){
+ for(let mode=7;mode<=10;mode++){
+  const origin=new T.Vector3(0,500,0)
+  const m=routeMission(mode,tier,origin,0,100,()=>20)
+  if(mode===7){
+   assert(!m.step(2,origin,0));assert.equal(m.progress,0);origin.y+=90
+   assert(!m.step(10,origin,0));assert(!m.step(2,origin,.6));assert.equal(m.progress,0)
+   assert.equal(m.step(14,origin,0),'win')
+  }else{
+   for(const [i,g] of m.rings.entries())assert.equal(m.step(6,g,0),i===5?'win':'ring')
+   assert.equal(routeMission(mode,tier,origin,0,100,()=>20).step(1,{x:300,y:500,z:-700},0),'Missed ring 1')
+  }
+  assert.equal(m.progress,1)
+  const late=routeMission(mode,tier,origin,0,100,()=>20)
+  assert.equal(late.step(late.limit+1,origin,0),'Time expired')
+  logbook.complete(mode,mode-7,false)
+  assert.deepEqual(logbook.complete(mode,mode-7,false),[])
+ }
+}
+const reloadBook=passport(storage)
+assert.equal(reloadBook.tier,tiers[2])
+for(const id of [0,1,2,3,4,9,10,11])assert(reloadBook.medals.has(id))
+const dome={material:{uniforms:{},fragmentShader:'void main(){}'}}
+const cloudField=volume(dome)
+let overcast=0,fair=0
+for(let z=-5000;z<5000;z+=100){
+ const p={x:300,y:1480,z}
+ fair+=cloudField(0,0,.02,8,p,0)
+ overcast+=cloudField(0,0,1,32,p,0)
+ assert.equal(cloudField(0,0,1,32,p,1600),0)
+}
+assert(overcast>40&&overcast>fair*3)
+console.log('Native gear, cloud density, mission tiers, failures and badge persistence passed')
+for(const desc of regions){
+ const [x,y,z,yaw]=desc.start
+ const path=routeMission(10,tiers[2],{x,y,z},yaw,100,()=>y-300)
+ assert(path.rings.every(p=>Math.abs(p.x)<7750&&Math.abs(p.z)<7750))
+ for(const g of path.rings){
+  const p={...g,x:g.x+.1*Math.sin(yaw),z:g.z-.1*Math.cos(yaw)}
+  assert(['ring','win'].includes(path.step(7,p,0)))
+ }
+ assert.equal(path.progress,1)
+}
+for(const spec of specs){
+ const f=dynamics()
+ let state={speed:spec.cruise,pitch:0,bank:0}
+ let altitude=850
+ const survey=routeMission(7,tiers[1],{x:0,y:altitude,z:0},0,state.speed,()=>0)
+ let result
+ for(let tick=0;tick<120*40&&!result;tick++){
+  const demand=Math.min(.2,Math.max(-.2,(940-altitude)*.006))
+  state=f.advance(1/120,spec,state.speed,state.bank,state.pitch,0,demand,spec.cruise,false,spec.heli,{altitude})
+  altitude+=state.climb/120
+  result=survey.step(1/120,{y:altitude},state.bank)
+ }
+ assert.equal(result,'win',spec.name)
+}
+console.log('All SA mission routes fit the map and all 17 aircraft can climb and complete Sky Survey')

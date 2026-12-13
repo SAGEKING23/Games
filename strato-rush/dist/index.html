@@ -70,17 +70,73 @@ dialog{max-height:90dvh;overflow:auto;touch-action:pan-y}dialog *{touch-action:p
 #area option{color:#fff;background:#122638}
 #guide{pointer-events:none}
 @media(max-width:700px){#credit{font-size:9px}#area{font-size:11px}#guide{max-width:60vw}#launch{bottom:3vh}}
-</style>
-<canvas id="world"></canvas><canvas id="overlay"></canvas><div id="hud"><output id="perf" hidden></output>
+</style><link rel="stylesheet" href="./interface.css"><link rel="stylesheet" href="./deck.css">
+<canvas id="world"></canvas><canvas id="overlay"></canvas><canvas id="canopy"></canvas><canvas id="instruments"></canvas><div id="hud"><div id="home">
+ <div id="side">
+  <button id="flyNow">Fly now</button>
+  <button id="dispatchOpen">Missions <span id="dispatchRank"></span></button>
+  <button data-open="cup">Championship</button>
+  <button id="free">Free flight</button>
+  <button data-open="customize">Hangar &amp; fleet</button>
+  <button data-open="cargo">Cargo logistics</button>
+  <button id="records">Flight records</button>
+  <button data-open="settings">Options</button>
+ </div>
+ <button id="specCard" data-open="customize">
+  <div>Aircraft specs <span id="craftName"></span></div>
+  <section><figure><img id="sil" alt=""></figure><div id="specs"></div></section>
+ </button>
+ <div id="pilot"><div><svg viewBox="0 0 24 24"><path d="M3 15c1 5 13 3 16-2v3C15 22 3 23 3 18zm1-5c1 5 12 4 17-1v3C16 18 4 18 4 14z"/><ellipse cx="13" cy="7" rx="9" ry="4.5" transform="rotate(-18 13 7)"/></svg><span id="coins"></span></div><div><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><path d="M2 22a10 9 0 0 1 20 0Z"/></svg><span id="rank"></span></div></div>
+</div>
+<div id="airUI">
+ <div id="flightTitle"></div><div id="flightTime"></div>
+ <div id="leftLow"><div id="boostText"></div><div id="boostBar"><div></div></div><div id="loads"></div></div>
+ <div id="mapSide"><canvas id="radar" width="300" height="280"></canvas><div id="windInfo"></div></div>
+ <div id="flightData" class="glass"></div>
+ <div id="objective" class="glass"></div>
+ <div id="routeBar"><span id="sector"></span><div><i></i></div></div>
+</div>
+<output id="perf" hidden></output>
 <header><svg viewBox="0 0 52 34"><path d="M0 3H52L26 33l-5-7L36 10H6zm8 11h19l-6 6h-8z"/></svg><span>STRATO<b>RUSH</b></span></header>
 <div id="comp"><div id="tape"></div><div id="hd">▴ 000°</div></div>
-<nav><button id="cam" aria-label="Cockpit view" title="Switch view (C)"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 6h5l2-3h6l2 3h5v15H2zm10 2a5 5 0 100 10 5 5 0 000-10m0 2a3 3 0 110 6 3 3 0 010-6"/></svg></button><button id="sound" aria-label="Toggle sound"></button><button id="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 1h4l1 3 2 1 3-1 2 4-2 2v4l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-4L2 8l2-4 3 1 2-1zm2 7a4 4 0 100 8 4 4 0 000-8"/></svg></button><button id="pause" aria-label="Pause"><svg><path d="M4 3h5v15H4zm8 0h5v15h-5z"/></svg></button></nav>
+<nav><button id="toggleHUD" title="Toggle instruments (H)">HUD</button><button id="cam" aria-label="Cockpit view" title="Switch view (C)"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 6h5l2-3h6l2 3h5v15H2zm10 2a5 5 0 100 10 5 5 0 000-10m0 2a3 3 0 110 6 3 3 0 010-6"/></svg></button><button id="sound" aria-label="Toggle sound"></button><button id="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 1h4l1 3 2 1 3-1 2 4-2 2v4l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-4L2 8l2-4 3 1 2-1zm2 7a4 4 0 100 8 4 4 0 000-8"/></svg></button><button id="pause" aria-label="Pause"><svg><path d="M4 3h5v15H4zm8 0h5v15h-5z"/></svg></button></nav>
 <section id="mission"><small class="accent" id="region">Kestrel Isles</small><strong id="progress">GATE 01 / 12</strong><div id="time">00:00.00</div><small id="place" class="accent"></small><small id="hull"></small><span id="dispatch"></span></section><div id="hangar"><small id="profile"></small><button id="customize">HANGAR</button><small id="wallet"></small></div>
 <button id="cargo">Cargo routes</button><button id="cup">Championship</button><div id="guide" hidden></div><div id="controls" hidden><button id="gear">G · Gear</button><button id="brake">B · Brake</button><button id="view">C · View</button></div><div id="msg"></div>
 <div id="bottom"><section><small>Airspeed</small><strong><span id="speed">324</span> <i>KM/H</i></strong><div class="meter"><div id="fuel"></div></div><small id="boost">Boost &nbsp; 100%</small></section><section style="text-align:right"><small>Altitude</small><strong><span id="alt">420</span> <i>M</i></strong><div class="meter"><div id="height"></div></div><small id="wx">Scattered</small></section></div>
-<a id="credit" hidden href="./za/credits.html" target="_blank" rel="noopener">© OpenStreetMap contributors · Sentinel-2 · Open-Meteo ↗</a><div id="launch"><select aria-label="Flight area" id="area"></select><div id="modes"><button id="prev" aria-label="Previous mode">‹</button><span id="mode">Gate race</span><button id="next" aria-label="Next mode">›</button></div><button id="go">START FLIGHT</button><div id="hint">C &nbsp; View &nbsp; · &nbsp; WASD &nbsp; Fly &nbsp; · &nbsp; Shift &nbsp; Boost &nbsp; · &nbsp; Space &nbsp; Fire</div></div>
+<a id="credit" hidden href="./za/credits.html" target="_blank" rel="noopener">© OpenStreetMap contributors · Sentinel-2 · Open-Meteo ↗</a><div id="launch"><select aria-label="Flight area" id="area"></select><div id="modes"><button id="prev" aria-label="Previous mode">‹</button><span id="mode">Gate race</span><button id="next" aria-label="Next mode">›</button></div><button id="go">LAUNCH MISSION</button><div id="hint">C &nbsp; View &nbsp; · &nbsp; WASD &nbsp; Fly &nbsp; · &nbsp; Shift &nbsp; Boost &nbsp; · &nbsp; Space &nbsp; Fire</div></div>
 <div id="touch"><div id="stick"><div></div></div><div class="row"><button id="fast">Boost</button><button id="fire">Fire</button></div></div></div>
-<dialog id="panel"><div class="row"><strong id="title">FLIGHT DECK</strong><button id="tour">3D showroom</button></div><div class="row">Aircraft<select id="air"><option>Swift · Balanced</option><option>Comet · Speed</option><option>Kite · Agility</option></select></div><div class="row"><span id="integrity"></span><button id="repair">Repair free</button></div><div class="row">Paint<select id="paint"><option value="#ffffff">Original</option><option value="#ec2415">Vermilion</option><option value="#1267e8">Cobalt</option><option value="#06af93">Jade</option><option value="#ffbb0a">Sunburst</option></select></div><div class="row">World<select id="isle"><option>Kestrel Isles</option><option>Ember Coast</option><option>Frost Range</option><option>Cape Town · ZA</option><option>Johannesburg · ZA</option><option>Pretoria · ZA</option><option>Cape Town Intl · CPT</option><option>O.R. Tambo · JNB</option><option>Wonderboom · PRY</option></select></div><div class="row">Weather<select id="weather"><option>Dynamic</option><option>Clear</option><option>Cloudy</option><option>Storm</option><option selected>Live · Open-Meteo (ZA)</option></select></div><div class="row">Time of day<select id="day"><option>Cycle</option><option>Day</option><option>Sunset</option><option>Night</option></select></div><div class="row">Graphics<select id="quality"><option>Adaptive</option><option>Performance</option><option>High</option><option>Balanced</option></select></div><div class="row">Chase camera<select id="follow"><option>Smooth</option><option>Responsive</option><option>Cinematic</option></select></div><details><summary>Fleet upgrades &nbsp; <b id="balance"></b></summary><p>Finish a race, finish a drone hunt or land to earn credits. Each level applies to all aircraft.</p><div class="row">Boost speed +5%<button id="mod0"></button></div><div class="row">Turn rate +5%<button id="mod1"></button></div><div class="row">Recharge +10%<button id="mod2"></button></div></details><p>G lowers gear · B toggles brakes<br>W / ↑ climb · S / ↓ dive · A / D turn<br>Shift boosts · Space fires at drones<br>C switches view · R resets · Esc pauses</p><label class="row">Show FPS and frame time<input type="checkbox" id="monitor"></label><p id="stats"></p><div class="row"><button id="reset">Flight menu</button><button id="back">Resume</button></div></dialog>
+<dialog id="missions" aria-label="Missions and badges">
+ <form method="dialog"><strong>Missions &amp; badges</strong><button>Close</button></form>
+ <section><h3>Difficulty <span>All flights</span></h3><div id="levels"></div><p id="levelInfo"></p></section>
+ <section><h3>Launch mission <span id="missionMap"></span></h3><div id="sorties"></div></section>
+ <section><h3>Badges <span id="earned"></span></h3><div id="medals"></div></section>
+</dialog>
+<dialog id="log"><form method="dialog"><div class="row"><strong>Flight records</strong><button>Close</button></div></form><p>Personal bests on this device</p><div id="entries"></div></dialog><dialog id="panel" aria-labelledby="title">
+ <div class="deckHead"><div class="wordmark"><svg viewBox="0 0 52 34"><path d="M0 3H52L26 33l-5-7L36 10H6zm8 11h19l-6 6h-8z"/></svg><span>STRATO<b>RUSH</b></span></div><div id="title"></div><output id="fpsCopy"></output>
+ <div class="tools"><button data-copy="toggleHUD"></button><button data-copy="cam"></button><button data-copy="sound"></button><button id="more" data-copy="settings" title="Fleet upgrades"></button><button id="back">Resume</button></div></div>
+ <div class="frame" id="range"><i></i><i></i><i></i><i></i></div>
+ <svg id="sight" viewBox="0 0 220 80" stroke="currentColor" fill="none" stroke-width="1.4"><path d="M0 40h46m128 0h46M69 20V1h18m46 0h18v19m0 40v19h-18m-46 0H69V60M81 40h16m26 0h16m-29-24v11m0 26v11"/><circle cx="110" cy="40" r="11"/><circle cx="110" cy="40" r="1"/></svg>
+ <div class="pane" id="deckRows"><button id="continueFlight">Resume Flight<span>Continue</span></button><button id="tour">Hangar &amp; Fleet</button><div class="row">Aircraft<select aria-label="Aircraft" id="air"><option>Swift · Balanced</option><option>Comet · Speed</option><option>Kite · Agility</option></select></div><div class="row">Airframe<div id="healthRow"><span id="integrity"></span><button id="repair">Repair free</button></div></div><div class="row">Paint / Livery<select aria-label="Paint / Livery" id="paint"><option value="#ffffff">Original</option><option value="#ec2415">Vermilion</option><option value="#1267e8">Cobalt</option><option value="#06af93">Jade</option><option value="#ffbb0a">Sunburst</option></select></div><div class="row">World<select aria-label="World" id="isle"><option>Kestrel Isles</option><option>Ember Coast</option><option>Frost Range</option><option>Cape Town · ZA</option><option>Johannesburg · ZA</option><option>Pretoria · ZA</option><option>Cape Town Intl · CPT</option><option>O.R. Tambo · JNB</option><option>Wonderboom · PRY</option></select></div><div class="row">Weather<select aria-label="Weather" id="weather"><option>Dynamic</option><option>Clear</option><option>Cloudy</option><option>Storm</option><option selected>Live · Open-Meteo (ZA)</option></select></div><div class="row">Time of day<select aria-label="Time of day" id="day"><option>Cycle</option><option>Day</option><option>Sunset</option><option>Night</option></select></div><div class="row">Graphics<select aria-label="Graphics" id="quality"><option>Adaptive</option><option>Performance</option><option>High</option><option>Balanced</option></select></div><div class="row">Chase camera<select aria-label="Chase camera" id="follow"><option>Smooth</option><option>Responsive</option><option>Cinematic</option></select></div><details><summary>Fleet upgrades // <b id="balance"></b></summary><p>Finish a race, finish a drone hunt or land to earn credits. Each level applies to all aircraft.</p><div class="row">Boost speed +5%<button id="mod0"></button></div><div class="row">Turn rate +5%<button id="mod1"></button></div><div class="row">Recharge +10%<button id="mod2"></button></div></details></div>
+ <div class="pane" id="keysBox">Controls &amp; Shortcuts
+ <p>G: Lower gear · B: Brakes · W/S: Pitch · A/D: Turn · Shift: Boost · Space: Fire · C: Views · Esc: Resume</p>
+ <label><input type="checkbox" id="monitor"> Show FPS and frame time</label><p id="stats"></p></div>
+ <button id="reset">Flight menu</button>
+</dialog>
 <dialog id="series"><small class="accent">STRATO RUSH</small><div class="row"><strong>CHAMPIONSHIP</strong><b id="points"></b></div><p>Complete the three events in order. Faster times earn more points in the first two events. Race position decides the final score.</p><div id="stages"></div><p id="cupstatus"></p><div class="row"><button id="leave">Back</button><button id="enter">Start event</button></div></dialog><dialog id="contracts"><div class="row"><strong>CARGO ROUTES</strong><button id="returnFlights">Back</button></div><p id="delivery"></p><p>Hold Shift or Boost to taxi and accelerate. Lift off at 170 km/h. Fly north to the second airport and land to earn credits.</p><div id="offers"></div></dialog>
-<div id="studio" hidden><div id="spin"></div><div id="showTitle"><small class="accent" id="count">STRATO RUSH / FLEET</small><strong id="modelName"></strong><div id="modelStats"></div></div><div id="showBase"><small id="loading" role="status"></small><div id="lineup" aria-label="Aircraft selection"></div><small>Drag to orbit · Scroll to zoom</small><div class="row"><button id="earlier" aria-label="Previous aircraft">‹</button><button id="repaint">Paint · <span id="finishName"></span></button><button id="later" aria-label="Next aircraft">›</button><button id="equip">Equip &amp; return</button></div></div></div>
+<div id="studio" hidden>
+ <div id="spin" title="Drag to orbit · Scroll to zoom"></div>
+ <div class="deckHead"><div class="wordmark"><svg viewBox="0 0 52 34"><path d="M0 3H52L26 33l-5-7L36 10H6zm8 11h19l-6 6h-8z"/></svg><span>STRATO<b>RUSH</b></span></div>
+ <div class="tools"><div class="funds">⛉ <span id="seasonScore"></span> <b>ⓢ <span id="funds"></span></b></div>
+ <div class="modes"><button id="bayTab">Hangar</button><button id="fleetTab">Fleet</button><button id="modsTab">Upgrades</button></div>
+ <button data-copy="settings"></button><button data-copy="sound"></button><button id="exitBay" title="Exit hangar" aria-label="Exit hangar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M15 7V3H3v18h12v-4M8 12h13m-5-5 5 5-5 5"/></svg></button></div>
+ </div>
+ <div id="bayName">Plane selector // <b>Hangar bay 04</b></div>
+ <div id="azimuth"><span></span><div></div></div>
+ <div class="pane" id="airSpecs">Aircraft specs<div id="modelName"></div><div id="count"></div><div id="modelStats"></div>
+ <div id="blueprint"><button data-open="earlier" aria-label="Previous aircraft">‹</button><img id="plan" alt=""><button data-open="later" aria-label="Next aircraft">›</button></div>
+ <button id="repaint">Paint / Livery: <span id="finishName"></span></button></div>
+ <div class="frame" id="scan"><i></i><i></i><i></i><i></i>Status:<div id="readyText"></div><span id="loading" role="status"></span><span id="modelTag"></span></div>
+ <div id="rail"><button id="earlier" aria-label="Previous aircraft">‹</button><div id="lineup" aria-label="Aircraft selection"></div><button id="later" aria-label="Next aircraft">›</button>
+ <div class="actions"><button id="equip">⛶ &nbsp;Select Aircraft</button><button id="testFlight">Test flight</button></div></div>
+</div>
 <script type=module src="./game.js"></script></html>
