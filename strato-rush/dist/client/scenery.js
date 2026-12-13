@@ -7,6 +7,7 @@ export function landscape(){
  let rnd=12345+m.position.x*71+m.position.z*839,random=()=>((rnd=Math.imul(1664525,rnd)+1013904223>>>0)/4294967296)
  let lists=[[],[]]
  for(let i=0;i<p.count;i++){
+ if(m.userData.stride===.5&&(i%97%2||Math.floor(i/97)%2))continue
  let y=p.getY(i),x=p.getX(i),z=p.getZ(i),s=N.getY(i)
  if(Math.abs(x+m.position.x)<345&&Math.abs(z+m.position.z+4080)<1170)continue
  if(Math.abs(x+m.position.x+1050)<555&&Math.abs(z+m.position.z+6750)<755)continue
@@ -35,12 +36,16 @@ export function volume(sky){
  uniform highp sampler3D field;
  uniform float drift,driftZ,cover,quality,baseMSL;
  float transmittance=1.;
- float density(vec3 p){
+ float density(vec3 p,float width){
  float y=p.y-baseMSL;
  float h=(y-1210.+cover*610.)/(1100.+cover*650.);
  if(h<=0.||h>=1.)return 0.;
  vec3 q=(p+vec3(drift+h*260.,0.,driftZ))*.000016;
- float n=texture(field,q).r*.55+texture(field,q*2.21).r*.27+texture(field,q*5.8).r*.13+texture(field,q*13.).r*.05;
+ // Integrate unresolved frequencies towards their mean on long, grazing rays.
+ float n=.5+(texture(field,q).r-.5)*.55+(texture(field,q*2.21).r-.5)*.27*(1.-smoothstep(350.,980.,width));
+ if(width<490.)n+=(texture(field,q*5.8).r-.5)*.13*(1.-smoothstep(125.,490.,width));
+ if(width<210.)n+=(texture(field,q*13.).r-.5)*.05*(1.-smoothstep(58.,210.,width));
+ if(width<105.)n+=(texture(field,q*29.).r-.5)*.044*(1.-smoothstep(27.,105.,width));
  float shape=smoothstep(0.,.16,h)*(1.-smoothstep(.51,1.,h));
  return shape*smoothstep(.63-.39*cover,.84-.36*cover,n-(1.-shape)*.16);
  }
@@ -52,17 +57,20 @@ export function volume(sky){
  vec4 sum=vec4(0.);
  vec3 lightDir=normalize(vec3(-.65,.43,-1.));
  float rim=pow(max(dot(d,lightDir),0.),8.);
- for(int i=0;i<36;i++){
+ // Stationary subpixel phase breaks up ray-step bands without a frame-dependent jitter.
+ float phase=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float linear=mix(.6,.085,smoothstep(2200.,8000.,hi-lo));
+ for(int i=0;i<40;i++){
  if(float(i)>=quality||sum.a>.985)break;
- float u=(float(i)+.5)/quality;
- float t=mix(lo,hi,u*(.58+.42*u));
- float stride=(hi-lo)*(.58+.84*u)/quality;
+ float u=(float(i)+.5+.85*(phase-.5))/quality;
+ float t=mix(lo,hi,u*mix(linear,1.,u));
+ float stride=(hi-lo)*(linear+2.*(1.-linear)*u)/quality;
  vec3 p=cameraPosition+d*t;
- float f=density(p);
+ float f=density(p,stride);
  if(f>.008){
- float shade=density(p+lightDir*155.)*1.55;
- if(quality>12.)shade+=density(p+lightDir*410.)*1.15;
- if(quality>24.)shade+=density(p+lightDir*830.)*.72;
+ float shade=density(p+lightDir*155.,max(155.,stride))*1.55;
+ if(quality>18.)shade+=density(p+lightDir*410.,max(280.,stride))*1.15;
+ if(quality>28.)shade+=density(p+lightDir*830.,max(440.,stride))*.72;
  float direct=exp(-shade);
  float h=clamp((p.y-base)/depth,0.,1.);
  float scatter=clamp(.55+.45*h+.26*(1.-f)-.13*shade,0.,1.);
@@ -96,7 +104,7 @@ export function volume(sky){
    const f=k*.000016*len
    return noise((pos.x+d+h*260)*f-.5,pos.y*f-.5,(pos.z+u.driftZ.value)*f-.5)
   }
-  const n=.55*sample(1)+.27*sample(2.21)+.13*sample(5.8)+.05*sample(13)
+  const n=.55*sample(1)+.27*sample(2.21)+.13*sample(5.8)+.05*sample(13)+.044*(sample(29)-.5)
   return shape*T.MathUtils.smoothstep(n-(1-shape)*.16,.63-.39*wet,.84-.36*wet)
  }
 }

@@ -73,10 +73,10 @@ export function fittings(plane){
   gear.position.y=(1-extension)*.3
  }
 }
-export function career($){
+export function career($,storage){
  let state={credits:0,wins:0,mods:[0,0,0]}
- try{let d=JSON.parse(localStorage.getItem('rush-career'));if(d&&d.mods?.length===3)state=d}catch{}
- function save(){try{localStorage.setItem('rush-career',JSON.stringify(state))}catch{};refresh()}
+ try{let d=JSON.parse((storage??localStorage).getItem('rush-career'));if(d&&d.mods?.length===3)state=d}catch{}
+ function save(){try{(storage??localStorage).setItem('rush-career',JSON.stringify(state))}catch{};refresh()}
  function refresh(){
  $('wallet').textContent=state.credits+' CR · '+state.wins+(state.wins===1?' finish':' finishes')
  $('balance').textContent=state.credits+' CR'

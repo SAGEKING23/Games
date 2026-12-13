@@ -158,3 +158,7 @@ dialog strong{font:normal 1.55rem Flight}
  .interior #sector{font-size:min(1.8vh,1.1vw)}
  .interior #routeBar div{margin-top:1px}
 }
+#controls button[hidden]{display:none}
+#controls #rollL,#controls #rollR{color:#94e7ff;border:1px solid #8cdcff66;font-family:Arial,sans-serif;font-weight:700}
+#controls #rollL.on,#controls #rollR.on{color:#122638;background:#ffda55}
+@media(max-width:520px){#controls{gap:3px}#controls button{padding:8px 5px;font-size:10px;letter-spacing:0;min-width:34px;min-height:36px}}

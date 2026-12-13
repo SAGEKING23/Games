@@ -1,3 +1,5 @@
+import {saves} from './pilot.js'
+import {multiplayer} from './versus.js'
 import {displays,menuCard} from './display.js'
 import {localWeather} from './weather.js'
 let report=null,strip=null
@@ -22,7 +24,7 @@ const decorate=landscape()
 let view=1,aim, cockpit=true,place=4,locked=false,details=0
 import * as T from './three.module.min.js'
 const $=id=>document.getElementById(id),V=T.Vector3,pi=Math.PI,{sin,cos,abs,max,min,floor,sqrt}=Math,clamp=(x,a=0,b=1)=>max(a,min(b,x)),mix=(a,b,t)=>a+(b-a)*t
-const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:false,powerPreference:'high-performance',stencil:false}),scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,.2,23000),ctx=$('overlay').getContext('2d')
+const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:false,powerPreference:'high-performance',stencil:false}),scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,1.25,23000),ctx=$('overlay').getContext('2d')
 renderer.info.autoReset=false
 const gpu=gpuMeter(renderer.getContext()),profile=meter(),rain=precipitation(scene)
 let autoScale=governor(),lastReport='',hudDue=0,overlayDirty=true
@@ -40,50 +42,36 @@ function resize(){w=innerWidth;h=innerHeight;camera.aspect=w/h;camera.updateProj
  const overlay=$('overlay'),ratio=Math.min(1,Math.max(.65,res)),W=Math.round(w*ratio),H=Math.round(h*ratio)
  if(overlay.width!==W||overlay.height!==H){overlay.width=W;overlay.height=H}
  ctx.setTransform(W/w,0,0,H/h,0,0);overlayDirty=true}
-onresize=()=>{resize();if(playing&&paused)renderer.render(scene,camera)};resize()
+onresize=()=>{resize();if(playing&&paused){skyBuffer(camera,res>1.2,res<.76);renderer.render(scene,camera)}};resize()
 const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
 let noise=new Float32Array(65536).map(rand)
 function n(x,y){let a=floor(x),b=floor(y),u=x-a,v=y-b;u*=u*(3-2*u);v*=v*(3-2*v);let i=a+b*257;return mix(mix(noise[i&65535],noise[i+1&65535],u),mix(noise[i+257&65535],noise[i+258&65535],u),v)}
 const hemi=new T.HemisphereLight(0xfffaff,0x879bb1,1.8),sun=new T.DirectionalLight(0xffedd1,2.25);sun.position.set(-5,6,3);scene.add(sun,hemi)
 scene.fog=new T.FogExp2(0xadd7ea,.00019)
 const sky=new T.Mesh(new T.SphereGeometry(18500,20,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{storm:{value:0}},vertexShader:`varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 v;uniform float storm;void main(){vec3 d=normalize(v);float t=pow(clamp(d.y*1.55,0.,1.),.56);vec3 c=mix(vec3(.81,.91,.97),vec3(.035,.34,.68),t);float s=max(dot(d,normalize(vec3(-.65,.43,-1.))),0.);c+=vec3(1.,.89,.61)*(.32*pow(s,12.)+.8*pow(s,280.));gl_FragColor=vec4(mix(c,vec3(.22,.31,.40),storm*.8),1.);}`}))
-scene.add(sky);const clearSky=sky.material.clone(),clouds=volume(sky),cloudSky=sky.material
+scene.add(sky);const clouds=volume(sky),cloudSky=sky.material
 const route=(z)=>450*sin(z*.0013+zone)*sin(z*.00082)
 function texture(size,draw){let c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);let t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t}
 const grain=texture(512,(c,s)=>{let p=c.createImageData(s,s);for(let i=0;i<s*s;i++){let x=i%s,y=i>>9,v=115+rand()*70+n(x/4,y/4)*55+n(x/21,y/21)*45;p.data.set([v,v,v,255],i*4)}c.putImageData(p,0,0)})
-const rock=new T.MeshLambertMaterial({map:grain,vertexColors:true,side:T.FrontSide}),tiles=new Map(),size=1800
-rock.onBeforeCompile=shader=>{
- shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
- #include <map_fragment>
- float flecks=texture2D(map,vMapUv*4.7).r;
- float strata=texture2D(map,vMapUv.yx*vec2(1.3,9.0)).r;
- diffuseColor.rgb*=clamp(.49+.44*flecks+.34*strata,.63,1.28);
- `)
-}
+import {terrainMaterial,gridIndex} from './surface.js'
+const rock=terrainMaterial(),tiles=new Map(),size=1800
+let revision=0
 function tile(X,Z,data,stride){
+revision++
 const old=tiles.get(X+','+Z)
 if(old){scene.remove(old);old.geometry.setIndex(null);old.geometry.dispose()}
 let g=new T.BufferGeometry()
 for(let [key,arr] of Object.entries(data))g.setAttribute(key,new T.BufferAttribute(arr,key==='uv'?2:3))
-let m=new T.Mesh(g,rock);m.userData.stride=stride;m.position.set(X*size,0,Z*size);m.updateMatrix();m.matrixAutoUpdate=false;scene.add(m);tiles.set(X+','+Z,m)
+g.setIndex(stride===4?distant[0]:levels[1]);let m=new T.Mesh(g,rock);m.userData.stride=stride;m.position.set(X*size,0,Z*size);m.updateMatrix();m.matrixAutoUpdate=false;scene.add(m);tiles.set(X+','+Z,m)
 }
 const pos=new V(0,420,0)
 // Maintain common edge elevations across terrain LODs.
-const levels=[1,2,4,8].map(stride=>{
-let ids=[]
-for(let j=0;j<48;j+=stride)for(let i=0;i<48;i+=stride){let a=j*49+i,b=a+stride,c=a+49*stride,d=c+stride;ids.push(a,c,b,b,c,d)}
-return new T.Uint16BufferAttribute(ids,1)})
-const distant=[1,2].map(step=>{
- const ids=[]
- for(let j=0;j<12;j+=step)for(let i=0;i<12;i+=step){
-  let a=j*13+i,b=a+step,c=a+13*step;ids.push(a,c,b,b,c,c+step)
- }
- return new T.Uint16BufferAttribute(ids,1)
-})
+const levels=[1,2,4,8].map(k=>gridIndex(96,k))
+const distant=[1,2].map(k=>gridIndex(12,k))
 function wanted(x,z,stride){
  const radius=max(abs(x-cx),abs(z-cz))
  const old=tiles.get(x+','+z)
- return radius<=4&&(!old||old.userData.stride>stride)&&stride===(radius<=2?1:4)
+ return radius<=4&&(!old||old.userData.stride>stride)&&stride===(radius<=2?.5:4)
 }
 let worker,center='',queue=[],busy=false,cx=0,cz=0
 function pump(){
@@ -111,54 +99,16 @@ function stream(all=false){
  for(let [id,m] of tiles)if(abs(m.position.x/size-cx)>4||abs(m.position.z/size-cz)>4){scene.remove(m);m.children.forEach(o=>o.dispose());m.geometry.setIndex(null);m.geometry.dispose();tiles.delete(id)}
  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
  let x=cx+i,z=cz+j
- const stride=max(abs(i),abs(j))<=2?1:4
+ const stride=max(abs(i),abs(j))<=2?.5:4
  if(wanted(x,z,stride))queue.push([x,z,i*i+j*j+.6*(j*cos(yaw)-i*sin(yaw)),stride])
  }
  queue.sort((a,b)=>a[2]-b[2]);pump()
 }
-const sea=new T.Mesh(new T.PlaneGeometry(32000,32000).rotateX(-pi/2),new T.ShaderMaterial({uniforms:{time:{value:0},fog:{value:0},map:{value:grain}},vertexShader:`varying vec3 v;void main(){v=position+modelMatrix[3].xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec3 v;uniform float time,fog;uniform sampler2D map;void main(){vec2 uv=v.xz;vec3 d=normalize(v-cameraPosition);float t=time;
-vec2 base=uv*.00032;
-float depth=texture2D(map,base).r;
-float swell=texture2D(map,uv*vec2(.0012,.006)+vec2(.003,-.006)*t).r-.72;
-float ripple=texture2D(map,uv*vec2(.0025,.027)+swell*.03+vec2(-.008,.011)*t).r-.72;
-float detail=texture2D(map,uv.yx*vec2(.062,.015)-t*.019).r-.72;
-vec3 norm=normalize(vec3(.31*ripple+.17*detail,1.,.46*swell+.39*ripple));
-float fresnel=pow(1.-max(0.,dot(-d,norm)),4.);
-vec3 refl=reflect(d,norm);
-float shine=max(dot(refl,normalize(vec3(-.65,.43,-1.))),0.);
-vec3 c=mix(vec3(.014,.24,.36),vec3(.02,.64,.66),smoothstep(.54,.98,depth));
-c=mix(c,vec3(.56,.78,.91),fresnel*.74);
-c+=vec3(1.,.91,.72)*(.23*pow(shine,23.)+1.25*pow(shine,380.));
-c+=ripple*.13+detail*.08+.18*smoothstep(.32,.47,swell+ripple);
-float dist=length(v-cameraPosition)*fog;gl_FragColor=vec4(mix(c,vec3(.68,.84,.92),1.-exp(-dist*dist)),1.);}`}))
+import {ocean} from './ocean.js'
+import {radiance} from './radiance.js'
+const sea=ocean(grain),illuminate=radiance(renderer)
 scene.add(sea)
-// Integrate noisy density through a sphere at startup. Reuse lit slices in drifting 3D banks.
-function puff(k){return texture(128,(c,s)=>{let img=c.createImageData(s,s)
-for(let i=0;i<s*s;i++){let x=(i%s)/64-1,y=(i>>7)/64-1,A=0,L=0
-for(let j=-12;j<=12;j++){let z=j/12,r=1-x*x-y*y-z*z;if(r<.02)continue
-let u=x+z*.4+k*9,v=y-z*.35,t=n(u*4,v*4)*.42+n(u*11,v*11)*.2+n(u*32,v*32)*.105
-let a=clamp((r+t-.54)*.65),l=clamp(.68-y*.58-x*.22-z*.27+t*.52);L+=(1-A)*a*l;A+=(1-A)*a;if(A>.996)break}
-let l=L/(A||1);img.data.set([120+139*l,154+103*l,191+67*l,A*255],i*4)}c.putImageData(img,0,0)})}
-let mats=[0,1,2,3].map(k=>new T.SpriteMaterial({map:puff(k),transparent:true,depthWrite:false,fog:false})),banks=[]
-for(let i=0;i<68;i++){let group=new T.Group(),x=(rand()-.5)*15500,z=(rand()-.5)*15500,y=900+rand()*1600
-group.position.set(x,y,z);group.userData={y};banks.push(group)
-for(let j=0;j<17;j++){let m=new T.Sprite(mats[j%4]),a=rand()-.5,b=rand()-.5,s=650+rand()*950;m.position.set(a*2200,rand()*600-abs(a)*850,b*1350);m.scale.set(s,s*(.54+rand()*.4),1);group.add(m)}}
-const puffGeo=new T.PlaneGeometry(1,1),cloudMatrix=new T.Matrix4(),cloudPoint=new V(),cloudScale=new V()
-const draws=mats.map(m=>{
- let draw=new T.InstancedMesh(puffGeo,new T.MeshBasicMaterial({map:m.map,transparent:true,depthWrite:false,fog:false}),340)
- draw.frustumCulled=false;scene.add(draw);return draw})
-// Interpolate lighting per vertex on the adaptive fallback.
-const liteGround=new T.MeshBasicMaterial({vertexColors:true,map:grain})
-const liteSea=new T.MeshBasicMaterial({color:0x168596,map:grain})
-const liteSky=new T.MeshBasicMaterial({side:T.BackSide,vertexColors:true,depthWrite:false,fog:false})
-const skyColors=[],skyPoints=sky.geometry.attributes.position
-for(let i=0;i<skyPoints.count;i++){
- const v=clamp(skyPoints.getY(i)/8500)
- const c=new T.Color(0xc7e8f7).lerp(new T.Color(0x2266a6),sqrt(v));skyColors.push(c.r,c.g,c.b)
-}
-sky.geometry.setAttribute('color',new T.Float32BufferAttribute(skyColors,3))
-const richSea=sea.material
-const seaGrain=grain.clone();seaGrain.repeat.set(42,213);liteSea.map=seaGrain
+
 const plane=new T.Group();scene.add(plane)
 function mesh(g,color,x=0,y=0,z=0,parent=plane){let m=new T.Mesh(g,typeof color=='number'?new T.MeshStandardMaterial({color,metalness:.22,roughness:.33}):color);parent.add(m);m.position.set(x,y,z);return m}
 let gates=[],bots=[],sparks=[]
@@ -181,7 +131,7 @@ for(const list of [gates]){
 }
 const scenery=new T.Group();scene.add(scenery)
 let city=district(scenery,zone)
-let store;try{store=localStorage}catch{}
+const store=saves
 import {stance} from './gear.js'
 import {passport,routeMission,challenges} from './missions.js'
 import {dispatch} from './dispatch.js'
@@ -228,7 +178,7 @@ $('enter').onclick=()=>{
  eventRun=true;start()
 }
 let down=false,braking=false,rolling=false,reason='',sunTime=0,stormTime=0,lightning=0,night=0
-const careerData=career($),mods=careerData.mods,field=airport(scene),fit=fittings(plane),light=daylight([cloudSky,clearSky],sea)
+const careerData=career($,store),mods=careerData.mods,field=airport(scene),fit=fittings(plane),light=daylight([cloudSky],sea)
 const skyBuffer=skyPass(renderer,sky,cloudSky)
 const freight=jobs(store),road=link(scenery),destination=airport(scene),localPos=new V()
 destination.position.z=-north
@@ -241,11 +191,11 @@ function switches(){
  $('gear').textContent=down?'G · Gear down':'G · Gear up'
  $('brake').textContent=aircraft().heli&&(mode<3||mode===5)?(braking?'B · Resume':'B · Hover'):braking?'B · Braking':'B · Brake'
 }
-$('gear').onclick=()=>{if(playing&&!rolling&&trip?.phase!=='Taxi'&&trip?.phase!=='Takeoff'){down=!down;switches()}}
-$('brake').onclick=()=>{if(playing){braking=!braking;switches()}}
+$('gear').onclick=()=>{if(playing&&!flight.inRoll&&!rolling&&trip?.phase!=='Taxi'&&trip?.phase!=='Takeoff'){down=!down;switches()}}
+$('brake').onclick=()=>{if(playing&&!flight.inRoll){braking=!braking;switches()}}
 $('view').onclick=()=>$('cam').click()
 const hudDraw=displays()
-const effects=propulsion(scene,plane),aircraft=hangar(plane), rivals=opponents(scene,route)
+const effects=propulsion(scene,plane),aircraft=hangar(plane,renderer,store), rivals=opponents(scene,route)
 silhouettes(bots,rivals.fleet).catch(console.error)
 const tour=makeShowroom(renderer,plane,aircraft,fit,$,season)
 $('tour').onclick=()=>{$('panel').close();tour.open()}
@@ -282,6 +232,24 @@ $('cam').onclick=()=>{setView((view+1)%3);message(views[view]+' view',1.5)}
 $('toggleHUD').onclick=()=>{const off=document.body.classList.toggle('clean');$('toggleHUD').setAttribute('aria-pressed',String(!off))}
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$(b.dataset.open).click())
 $('flyNow').onclick=()=>$('go').click()
+let oldZone=0,oldWeather=0,oldMode=0
+const duel=multiplayer(scene,{
+ jet:()=>({index:craftId(),name:aircraft().name,ready:aircraft.ready(),health:health()}),
+ start(){
+  oldZone=zone;oldMode=mode;oldWeather=$('weather').selectedIndex
+  $('weather').selectedIndex=1;mode=2;$('isle').selectedIndex=0;$('isle').onchange()
+  eventRun=false;keys={};start();$('mode').textContent='Multiplayer'
+ },
+ spawn(a){
+  pos.fromArray(a);yaw=a[3];speed=aircraft().cruise;pitch=bank=0;boost=throttle=1
+  telemetry={};down=rolling=braking=locked=false;switches();flight.reset();rig.reset()
+ },
+ end(){
+  keys={};dx=dy=0;paused=false;setFlightActive(false);$('weather').selectedIndex=oldWeather
+  mode=oldMode;$('isle').selectedIndex=oldZone;$('isle').onchange();mode=oldMode;lobby()
+ },
+ beep
+})
 $('free').onclick=()=>{mode=2;setup();start()}
 $('records').onclick=()=>{
  const rows=[['Championships',season.cups],['Season points',season.points],['Cargo deliveries',freight.log.runs.reduce((a,b)=>a+b,0)],...freight.log.best.map((v,i)=>[$('isle').options[i].text+' · Cargo',v?timer(v):'—'])]
@@ -386,6 +354,7 @@ function setFlightActive(active){
   control.title=active?'Change in the main menu before launch':''
  }
  $('controls').hidden=!active
+ $('rollL').hidden=$('rollR').hidden=aircraft().heli||mode>2
  $('hangar').hidden=$('launch').hidden=active
 }
 function start(){
@@ -413,7 +382,7 @@ function start(){
 function lobby(){document.body.classList.remove("clean");$("toggleHUD").setAttribute("aria-pressed","true");eventRun=false;setFlightActive(false);setup()}
 function message(s,t=1.5){$('msg').textContent=s;toast=t}
 function timer(t){return [floor(t/60),floor(t%60)].map(x=>String(x).padStart(2,'0')).join(':')+'.'+String(floor(t*100)%100).padStart(2,'0')}
-function finish(win){let landed=rolling;let result=win?(mode===0?'Place '+rivals.update(elapsed,true,pos)+'/4 · ':'Completed in ')+timer(elapsed):(reason||'Crashed')+' · '+timer(elapsed)
+function finish(win){if(duel.active){duel.crash();return}let landed=rolling;let result=win?(mode===0?'Place '+rivals.update(elapsed,true,pos)+'/4 · ':'Completed in ')+timer(elapsed):(reason||'Crashed')+' · '+timer(elapsed)
 if(win){
  try{const best=JSON.parse(store.getItem('rush-times')||'{}'),k=$('isle').value+' · '+$('mode').textContent+' · '+rank.name;best[k]=min(best[k]||Infinity,elapsed);store.setItem('rush-times',JSON.stringify(best))}catch{}
  let award=sortie?sortie.description.pay:task?350:trip?freight.complete(zone,order,elapsed,health(),trip.maxBank):landed?120:mode===1?220:300-40*(rivals.update(elapsed,true,pos)-1);award=Math.round(award*rank.pay);careerData.award(award);result=(landed?'Landed · '+timer(elapsed):result)+' · +'+award+' CR'
@@ -453,7 +422,7 @@ $('testFlight').onclick=()=>{$('equip').click();$('free').click()}
 $('modsTab').onclick=()=>{$('exitBay').click();menu();openUpgrades()}
 $('continueFlight').onclick=()=>$('back').click()
 syncButtons()
-function menu(){$('tour').hidden=playing;condition();if(paused){$('panel').close();return}syncButtons();upgrades.open=false;$('deckRows').scrollTop=0;$('fpsCopy').textContent=$('monitor').checked?$('perf').textContent:'';paused=true;keys={};dx=dy=0;$('title').textContent=playing?'PAUSED':'FLIGHT DECK';$('back').textContent=playing?'Resume':'Done';$('stats').textContent=(lastReport||'Collecting frame timings…')+' · '+Math.round(wind*3.6)+' km/h crosswind';$('panel').showModal();$('deckRows').scrollTop=0}
+function menu(){if(duel.active){if(confirm('Leave the match? The host leaving closes the room.'))duel.leave();return}$('tour').hidden=playing;condition();if(paused){$('panel').close();return}syncButtons();upgrades.open=false;$('deckRows').scrollTop=0;$('fpsCopy').textContent=$('monitor').checked?$('perf').textContent:'';paused=true;keys={};dx=dy=0;$('title').textContent=playing?'PAUSED':'FLIGHT DECK';$('back').textContent=playing?'Resume':'Done';$('stats').textContent=(lastReport||'Collecting frame timings…')+' · '+Math.round(wind*3.6)+' km/h crosswind';$('panel').showModal();$('deckRows').scrollTop=0}
 $('panel').onclose=()=>{profile.clear();paused=false;last=performance.now()}
 $('settings').onclick=$('pause').onclick=$('back').onclick=menu
 $('reset').onclick=()=>{$('panel').close();lobby()}
@@ -462,15 +431,25 @@ $('go').onclick=()=>{
  eventRun=launchAction==='retry';start()
 };$('prev').onclick=()=>mapMode(-1);$('next').onclick=()=>mapMode(1)
 $('monitor').onchange=()=>{$('perf').hidden=!$('monitor').checked;$('fpsCopy').textContent=$('monitor').checked?$('perf').textContent:''}
-$('quality').onchange=()=>{autoScale=governor();profile.clear();res=[1,.65,1.25,.88][$('quality').selectedIndex];resize();if(playing&&paused)renderer.render(scene,camera)}
+$('quality').onchange=()=>{aircraft.setQuality($('quality').selectedIndex===2);autoScale=governor();profile.clear();res=[1,.65,1.25,.88][$('quality').selectedIndex];resize();if(playing&&paused){skyBuffer(camera,res>1.2,res<.76);renderer.render(scene,camera)}}
 $('isle').onchange=()=>{
  if(playing){
   $('isle').selectedIndex=areaMenu.selectedIndex=zone
   return
  }
  zone=$('isle').selectedIndex;if(mode<7){if(zone>=3)mode=2;else if(mode>=5)mode=0};loadArea();city.dispose();city=district(scenery,zone%3);refreshDistrict();for(let m of tiles.values()){scene.remove(m);m.children.forEach(o=>o.dispose());m.geometry.setIndex(null);m.geometry.dispose()}tiles.clear();lobby();stream(true);$('back').textContent='Done';$('title').textContent='FLIGHT DECK';$('tour').hidden=false}
-onkeydown=e=>{if(tour.active){if(e.code==='Escape')$('exitBay').click();if(e.code==='ArrowLeft')$('earlier').click();if(e.code==='ArrowRight')$('later').click();return}if(paused||document.querySelector("dialog[open]")||e.target.tagName==="SELECT"||e.code==="Enter"&&e.target.tagName==="BUTTON")return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.code))e.preventDefault();if(e.repeat)return;keys[e.code]=1;if(e.code=='Escape'||e.code=='KeyP'){e.preventDefault();menu()};if(e.code=='KeyG')$('gear').click();if(e.code=='KeyB')$('brake').click();if(e.code==='KeyH'&&playing)$('toggleHUD').click();if(e.code=='KeyC')$('cam').click();if(e.code=='KeyR'){if(playing)start();else $('go').click()};if(!playing&&e.code=='Enter')$('go').click()}
-onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};if(playing&&!paused)menu()}
+function barrelRoll(dir){
+ if(!playing||paused||mode>2||aircraft().heli||flight.inRoll)return
+ if(down||braking)return message('Raise gear and release brakes')
+ if(Math.abs(pitch)>.45||Math.abs(bank)>.85)return message('Level out to roll')
+ if(pos.y-ground(pos.x,pos.z)<65)return message('Climb above 65 m AGL')
+ if(!flight.startRoll(dir,aircraft(),speed,pos.y-ground(pos.x,pos.z)))return message('Add power and recover airspeed')
+ message(dir<0?'Barrel roll · Left':'Barrel roll · Right',1)
+}
+$('rollL').onclick=()=>barrelRoll(-1)
+$('rollR').onclick=()=>barrelRoll(1)
+onkeydown=e=>{if(tour.active){if(e.code==='Escape')$('exitBay').click();if(e.code==='ArrowLeft')$('earlier').click();if(e.code==='ArrowRight')$('later').click();return}if(paused||document.querySelector("dialog[open]")||e.target.tagName==="SELECT"||e.code==="Enter"&&e.target.tagName==="BUTTON")return;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.code))e.preventDefault();if(e.repeat)return;keys[e.code]=1;if(e.code==='KeyZ'||e.code==='KeyX')barrelRoll(e.code==='KeyZ'?-1:1);if(e.code=='Escape'||e.code=='KeyP'){e.preventDefault();menu()};if(e.code=='KeyG')$('gear').click();if(e.code=='KeyB')$('brake').click();if(e.code==='KeyH'&&playing)$('toggleHUD').click();if(e.code=='KeyC')$('cam').click();if(e.code=='KeyR'&&!duel.active){if(playing)start();else $('go').click()};if(!playing&&e.code=='Enter')$('go').click()}
+onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};if(playing&&!paused&&!duel.active)menu()}
 for(let [id,key] of [['fast','ShiftLeft'],['fire','Space']]){let el=$(id);el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys[key]=1};el.onlostpointercapture=()=>keys[key]=0}
 $('stick').onpointerdown=e=>{$('stick').setPointerCapture(e.pointerId);stick(e)}
 function stick(e){let r=$('stick').getBoundingClientRect();dx=clamp((e.clientX-r.left-60)/42,-1,1);dy=clamp((r.top+60-e.clientY)/42,-1,1);$('stick').firstChild.style.transform='translate('+dx*36+'px,'+(-dy*36)+'px)'}
@@ -481,11 +460,16 @@ let lastHeading=-1,forward=new V(),up=new V(),last=performance.now(),prevZ=0
 function ground(x,z){
 if(area)return area.ground(x,z)
 let X=Math.round(x/size),Z=Math.round(z/size),m=tiles.get(X+','+Z)
-if(!m||m.userData.stride!==1)return heightAt(x,z,zone)
-let a=(x/size-X+.5)*48,b=(z/size-Z+.5)*48,i=floor(a)+49*floor(b),u=a%1,v=b%1,p=m.geometry.attributes.position
-return u+v<=1?p.getY(i)*(1-u-v)+p.getY(i+1)*u+p.getY(i+49)*v:p.getY(i+50)*(u+v-1)+p.getY(i+1)*(1-v)+p.getY(i+49)*(1-u)
+if(!m||m.userData.stride!==.5)return heightAt(x,z,zone)
+let a=clamp((x/size-X+.5)*96,0,95.999999),b=clamp((z/size-Z+.5)*96,0,95.999999),i=floor(a)+97*floor(b),u=a%1,v=b%1,p=m.geometry.attributes.position
+return u+v<=1?p.getY(i)*(1-u-v)+p.getY(i+1)*u+p.getY(i+97)*v:p.getY(i+98)*(u+v-1)+p.getY(i+1)*(1-v)+p.getY(i+97)*(1-u)
 }
 function step(dt){
+if(mode===2&&duel.active){
+ if(duel.down)return
+ if(Math.hypot(pos.x,pos.z)>4200){duel.crash();return}
+ if(Math.hypot(pos.x,pos.z)>3400&&toast<=0)message('Return to arena · '+Math.round(4200-Math.hypot(pos.x,pos.z))+' m',.5)
+}
 elapsed+=dt;let turn=dx+Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft)),lift=dy+Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown))
 const spec=aircraft()
 if(trip&&!rolling){
@@ -533,7 +517,7 @@ const hover=spec.heli&&braking&&(mode<3||mode===5)
 if((mode===2||sortie)&&!spec.heli)throttle=clamp(throttle+dt*.32*(Number(!!keys.KeyE)-Number(!!keys.KeyQ)),.32,1)
 let thrust=strip?(down?54:73):braking?40:down?49:turbo?spec.boost*(1+.05*mods[0])*(.78+.22*health()/100):spec.cruise*throttle
 const previousSpeed=speed
-const state=flight.advance(dt,spec,speed,bank,pitch,hover?rollTarget*.22:rollTarget,hover?0:pitchTarget,thrust,turbo,approach||trip||spec.heli,{altitude:pos.y,wind:wind*rank.wind,gust,updraft,hoverLift:hover?clamp(lift,-1,1)*16:0,gear:down,course:mode<2,agl:pos.y-ground(pos.x,pos.z)})
+const state=flight.advance(dt,spec,speed,bank,pitch,hover?rollTarget*.22:rollTarget,hover?0:pitchTarget,thrust,turbo,approach||trip||spec.heli,{altitude:pos.y,heading:yaw,windZ:report?.status==='Live'&&!approach?report.z*rank.wind:0,wind:wind*rank.wind,gust,updraft,hoverLift:hover?clamp(lift,-1,1)*16:0,gear:down,course:mode<2,agl:pos.y-ground(pos.x,pos.z)})
 telemetry=state;state.turbo=!!turbo;state.rollInput=clamp(turn,-1,1);state.pitchInput=clamp(lift,-1,1)
 bank=state.bank;pitch=state.pitch;speed=state.speed;yaw+=state.turn*(1+.05*mods[1])
 if(strip)yaw=mix(yaw,strip.yaw+clamp(-strip.across(pos)*.004,-.18,.18),dt*1.65)
@@ -550,8 +534,13 @@ if(spec.heli&&(mode<3||mode===5)){
   path*=1-blend
  }else if(speed<35)speed=previousSpeed+dt*18
 }
-prevZ=pos.z;pos.addScaledVector(direction.set(sin(yaw)*cos(path),sin(path),-cos(yaw)*cos(path)),speed*dt);state.climb=vertical+speed*sin(path);pos.y+=vertical*dt;pos.x+=state.drift*dt*(hover?clamp(speed/40):approach?.12:trip?.55:1);pos.y=min(4000,pos.y)
-if(report?.status==='Live'&&!hover&&!approach)pos.z+=report.z*dt*rank.wind
+prevZ=pos.z
+const horizontal=spec.heli?speed*cos(path):state.forward
+const exposure=hover?clamp(speed/40):approach?.12:trip?.55:1
+state.climb=vertical+(spec.heli?speed*sin(path):state.climb)
+pos.x+=dt*(sin(yaw)*horizontal+cos(yaw)*state.side+exposure*state.drift)
+pos.z+=dt*(-cos(yaw)*horizontal+sin(yaw)*state.side+exposure*state.windSouth)
+pos.y=min(4000,pos.y+state.climb*dt)
 if(strip){
  const a=strip.along(pos)
  if(a>strip.length){reason='Missed approach';return finish(false)}
@@ -564,14 +553,14 @@ if(strip){
  }
 }
 let offset=pos.z<-2000?north:0
-if(!area&&(mode===3||mode===2||trip&&offset)&&pos.y<=9.48&&pos.z+offset>340&&pos.z+offset<2400&&abs(pos.x)<335){
+if(!area&&(mode===3||mode===2&&!duel.active||trip&&offset)&&pos.y<=9.48&&pos.z+offset>340&&pos.z+offset<2400&&abs(pos.x)<335){
  rollOffset=offset
  let outcome=touchdown(pos.x,pos.z+offset,speed,pitch,bank,yaw,down)
  if(outcome!=='Rollout'){reason=outcome;return finish(false)}
  rolling=true;pos.y=9.48;pitch=bank=yaw=0;beep(340);return
 }
 if(area&&max(abs(pos.x),abs(pos.z))>7750){
- yaw=Math.atan2(-pos.x,pos.z);pos.x*=.92;pos.z*=.92;pos.y=max(pos.y,area.obstacle(pos.x,pos.z)+80);bank=pitch=0;flight.reset();rig.reset();message('Map edge · Returning inland',2)
+ yaw=Math.atan2(-pos.x,pos.z);pos.x*=.92;pos.z*=.92;pos.y=max(pos.y,area.obstacle(pos.x,pos.z)+80);bank=pitch=0;telemetry={};flight.reset();rig.reset();message('Map edge · Returning inland',2)
 }
 if(area?pos.y<=area.obstacle(pos.x,pos.z)+2:(city.collision(pos)||otherCity.collision(pos))){reason=area?'Terrain or building collision':'Building collision';return finish(false)}
 if(mode<2)bots.forEach((m,i)=>{if(!m.userData.dead)m.userData.fly(m,gates[i].position,i,dt,mode===0,wind)})
@@ -597,7 +586,7 @@ if(sortie){
 if(mode===0){let g=gates[index],v=g.position
 if(prevZ>=v.z&&pos.z<v.z){
 if(pos.distanceTo(v)<82){g.visible=false;beep(550);index++;if(index===12)return finish(true);message('Gate cleared',.7)}
-else{elapsed+=5;let clip=pos.distanceTo(v)<94;if(clip&&hit(15))return;message(clip?'Gate strike · −15% · +5 s':'Missed gate · +5 s');pos.copy(v);pos.z+=284;yaw=pitch=bank=0;flight.reset();rig.reset()}
+else{elapsed+=5;let clip=pos.distanceTo(v)<94;if(clip&&hit(15))return;message(clip?'Gate strike · −15% · +5 s':'Missed gate · +5 s');pos.copy(v);pos.z+=284;yaw=pitch=bank=0;telemetry={};flight.reset();rig.reset()}
 }}
 fireDelay-=dt
 if(mode<2&&keys.Space&&fireDelay<=0){fireDelay=.15;flash=.09;beep(140,.09)
@@ -605,7 +594,7 @@ if(aim&&aim.visible){aim.visible=false;aim.userData.dead=true;score++;beep(820);
 }
 function screen(v){let p=direction.copy(v).project(camera);return [(1+p.x)*w*.5,(1-p.y)*h*.5,p.z<1&&p.z>0]}
 function line(x,y,X,Y,color,width=2){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
-const look=new V(),camTilt=new T.Euler(),darkFog=new T.Color(0x08142e),viewFrustum=new T.Frustum(),viewTransform=new T.Matrix4(),sphere=new T.Sphere()
+const look=new V(),camTilt=new T.Euler(),darkFog=new T.Color(0x08142e)
 function draw(dt){
 renderer.info.reset()
 let choice=$('weather').selectedIndex
@@ -613,7 +602,7 @@ report=choice===4?localWeather(regions[zone-3]):null
 const live=report?.status==='Live'
 wet=live?Math.max(report.cover,report.rain):choice>0&&choice<4?[.02,.5,1][choice-1]:.05+.95*(.5-.5*cos((playing?elapsed:0)*.032+.72))
 wind=live?report.x:wet*14*sin(clock*.21)
-let storm=live?Math.max(report.cover*.36,report.rain,report.thunder?.85:0):clamp((wet-.53)*2.1);cloudSky.uniforms.storm.value=clearSky.uniforms.storm.value=storm;sun.intensity=2.25-storm*1.95;hemi.intensity=1.85-storm*.8
+let storm=live?Math.max(report.cover*.36,report.rain,report.thunder?.85:0):clamp((wet-.53)*2.1);cloudSky.uniforms.storm.value=storm;sun.intensity=2.25-storm*1.95;hemi.intensity=1.85-storm*.8
 scene.fog.density=.000165+storm*.00035;scene.fog.color.set(0xadd7ea).lerp(new T.Color(0x526779),storm)
 if(playing)sunTime+=dt
 stormTime=(live?report.thunder:storm>.45)?stormTime+dt:0
@@ -635,18 +624,12 @@ if(reduced){
  destination.visible=destination.visible&&abs(pos.z+north-900)<2400
 }
 if(zone<3){city.update(pos,clock,night,low,reduced);otherCity.update(pos,clock,night,low,reduced);road(pos,clock,reduced)}
-else if(area){area.update(pos,low,clock);scene.fog.density=.000136+storm*.00027}
-const cheap=low&&(fps<36||$('quality').selectedIndex===1)
+else if(area){area.update(pos,low,clock,high);scene.fog.density=.000136+storm*.00027}
 sky.material=cloudSky
-sea.material=cheap?liteSea:richSea
-if(cheap){
- let lum=(.14+.86*day)*(1-.54*storm)+lightning
- liteSky.color.setScalar(lum);liteGround.color.setScalar(lum*1.1)
- liteSea.color.setRGB(.02*lum,.42*lum,.58*lum)
- seaGrain.offset.set(pos.x*42/32000+.003*clock,-pos.z*213/32000+.004*clock)
-}
+const hour=cloudSky.uniforms.hour.value
+sun.position.set(-cos(hour),max(.035,sin(hour)),-.77).normalize()
 const baseMSL=area?Math.max(0,area.field?.height??(regions[zone-3].start[1]-600)):0
-const vapor=clouds(dt,wind,wet,high?32:low?8:17,pos,baseMSL,live?report.z:0)
+const vapor=clouds(dt,wind,wet,high?40:low?18:28,pos,baseMSL,live?report.z:0)
 scene.fog.density+=vapor*.0048
 sun.intensity*=1-.68*vapor
 place=rivals.update(elapsed,mode===0,pos)
@@ -654,14 +637,14 @@ if(zone<3)label('place',mode===0?(playing?'Place '+place+' / 4':'3 rivals'):mode
 details=0
 for(let m of tiles.values()){
 let d=Math.hypot(m.position.x-pos.x,m.position.z-pos.z)
-m.material=cheap?liteGround:rock
+m.material=rock
 m.visible=d<(reduced?3600:low?4700:7400)-storm*(reduced?850:low?1500:3700)
 if(!m.visible)continue
 if(m.userData.stride===4){m.geometry.setIndex(distant[d<4900?0:1]);continue}
 if(d<(low?1500:2750)&&!m.userData.populated&&details<1){decorate(m,zone);m.userData.populated=true;details++}
 for(let batch of m.children)batch.visible=d<(reduced?780:low?1350:high?2750:2300)
 
-let detail=d<(low?1340:1900)?0:d<(low?1900:3200)?1:d<(low?2700:4900)?2:3
+let detail=d<(low?0:high?3200:2050)?0:d<(low?1900:high?4400:3450)?1:d<(low?2700:4900)?2:3
 if(reduced&&pos.y>125)detail=d<1450?1:d<2200?2:3
 if(m.geometry.index!==levels[detail])m.geometry.setIndex(levels[detail])}
 gates.forEach((g,i)=>g.visible=sortie?i>=sortie.stage&&i<Math.min(sortie.stage+2,sortie.rings.length):mode===0&&i>=index&&i<index+3)
@@ -670,38 +653,33 @@ if(rolling||trip?.phase==='Taxi'||trip?.phase==='Takeoff'){
  const runway=strip?area.field.height:7
  plane.position.y=runway+(stance[aircraft().id]||2)
 }
-plane.rotation.set(pitch,-yaw,playing?-bank:mode>=3?0:-.135+sin(clock*.6)*.03,'YXZ')
-forward.set(0,0,-1).applyQuaternion(plane.quaternion);up.set(0,1,0).applyEuler(camTilt.set(pitch,-yaw,-bank*.2,'YXZ'))
-plane.visible=!cockpit
-if(cockpit){camera.position.copy(pos).addScaledVector(up,1.35);camera.quaternion.copy(plane.quaternion)}
+const spin=playing?telemetry.spin||0:0
+plane.rotation.set(pitch+(telemetry.tilt||0),-yaw-(telemetry.nose||0),playing?-bank-spin:mode>=3?0:-.135+sin(clock*.6)*.03,'YXZ')
+forward.set(0,0,-1).applyQuaternion(plane.quaternion);up.set(0,1,0).applyEuler(camTilt.set(pitch,-yaw,-bank*.2-.105*sin(spin),'YXZ'))
+if(duel.active)duel.tick(dt,[pos.x,pos.y,pos.z,yaw+(telemetry.nose||0),pitch+(telemetry.tilt||0),bank+spin],keys)
+plane.visible=!cockpit&&!duel.down
+if(cockpit){up.set(0,1,0).applyQuaternion(plane.quaternion);camera.position.copy(pos).addScaledVector(up,1.35);camera.quaternion.copy(plane.quaternion)}
 else rig.update(camera,pos,orbit.setFromEuler(camTilt),dt,clamp((speed-aircraft().cruise)/70),[8,14,5][$('follow').selectedIndex])
 camera.updateMatrixWorld()
-viewFrustum.setFromProjectionMatrix(viewTransform.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-aircraft.animate(dt,telemetry.rollInput||0,telemetry.pitchInput||0)
-effects(aircraft(),telemetry,wet,playing&&!cockpit,dt,clock);sky.renderOrder=10;sky.position.copy(camera.position);sea.position.set(pos.x,0,pos.z);richSea.uniforms.time.value=clock;richSea.uniforms.fog.value=scene.fog.density
-draws.forEach(m=>{m.count=0;m.material.color.setScalar((1-storm*.76)*(.11+.89*day));m.material.opacity=.95})
-let inside=vapor*.48
-banks.forEach((g,i)=>{let p=g.position;p.x+=dt*(6+wind);for(let key of ['x','z']){if(p[key]-pos[key]>7750)p[key]-=15500;if(p[key]-pos[key]<-7750)p[key]+=15500}
-p.y=baseMSL+g.userData.y-620*wet;g.visible=i<wet*(reduced?4:10);if(!g.visible)return
-let d=p.distanceTo(pos);if(low&&d>(reduced?4300:5100)){g.visible=false;return}if(d<1200)inside=max(inside,clamp(1-Math.hypot((p.x-pos.x)/1080,(p.y-pos.y)/480,(p.z-pos.z)/850)))
-if(cloudPoint.subVectors(p,pos).dot(forward)<(reduced?d*.3:-2100))return
-for(let j=0;j<(reduced?2:d>4900?3:cheap?3:low?5:10);j++){
- let m=g.children[j],batch=draws[j%4]
- cloudMatrix.compose(cloudPoint.addVectors(m.position,p),camera.quaternion,cloudScale.set(m.scale.x,m.scale.y,1))
- sphere.center.copy(cloudPoint);sphere.radius=.72*m.scale.x
- if(viewFrustum.intersectsSphere(sphere))batch.setMatrixAt(batch.count++,cloudMatrix)
-}})
-for(let m of draws){m.visible=m.count>0;if(m.visible){m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,m.count*16);m.instanceMatrix.needsUpdate=true}}
+
+aircraft.animate(dt,telemetry.aileron||telemetry.rollInput||0,telemetry.pitchInput||0)
+effects(aircraft(),telemetry,wet,playing&&!cockpit,dt,clock);sky.renderOrder=10;sky.position.copy(camera.position);sea.position.set(camera.position.x,0,camera.position.z)
+sea.visible=zone<4
+sea.material.uniforms.time.value=clock
+sea.material.uniforms.chop.value=.68+min(.94,abs(wind)*.023+storm*.68)
+sea.material.uniforms.fog.value=scene.fog.density
+illuminate(area,tiles,cx,cz,zone,revision,Number($('lighting').value),sun)
+const inside=vapor*.42
 aim=null;let nearest=Infinity,target=null
 bots.forEach((m,i)=>{
 let d=m.position.distanceTo(pos);m.visible=mode<2&&!m.userData.dead&&d<(low?1100:1750)
 if(mode===1&&!m.userData.dead&&d<nearest){nearest=d;target=m}
 if(m.visible&&d<950&&direction.subVectors(m.position,pos).normalize().dot(forward)>.992)aim=m})
-if(sky.material===cloudSky)skyBuffer(camera,high,clock,low)
+if(sky.material===cloudSky)skyBuffer(camera,high,low)
 rain(clock,live?report.rain:storm,wind,res)
 renderer.render(scene,camera)
 if(overlayDirty)ctx.clearRect(0,0,w,h)
-overlayDirty=zone>=3||!!inside||storm>.4&&lightning>.18||playing&&(cockpit||mode<2)||mode<2
+overlayDirty=duel.active||zone>=3||!!inside||storm>.4&&lightning>.18||playing&&(cockpit||mode<2)||mode<2
 if(inside){ctx.fillStyle='rgba('+Math.round(214*day)+','+Math.round(231*day)+','+Math.round(220*day+23)+','+inside*.87+')';ctx.fillRect(0,0,w,h)}
 if(storm>.4&&lightning>.18){
 let x=.72*w
@@ -768,9 +746,12 @@ if(playing){
  }
  const objective=sortie?sortie.objective:['Pass gate '+(index+1)+' / 12 · P'+place,'Drones '+score+' / 12','Explore '+sector,'Land on runway 36',trip?.phase||'Deliver cargo',task?.stage?'Return crew':'Pick up crew',rolling?'Brake to stop':'Land on '+point?.name][mode]
  const level=sortie?sortie.progress:mode===0?index/12:mode===1?score/12:task?(task.stage+task.hold/3)/2:strip?1+strip.along(pos)/1950:boost
- hudDraw({w,h,spec:aircraft(),speed,alt:pos.y,bank,pitch,yaw,telemetry,boost,pos,area,ground,goal:point,objective,modeName:$('mode').textContent,sector,health:health(),clock,view,level,lock:locked,throttle})
+ hudDraw({w,h,spec:aircraft(),speed,alt:pos.y,bank:bank+spin,pitch:pitch+(telemetry.tilt||0),yaw:yaw+(telemetry.nose||0),telemetry,boost,pos,area,ground,goal:point,objective,modeName:$('mode').textContent,sector,health:duel.active?duel.hp:health(),clock,view,level,lock:locked,throttle})
 }
+if(duel.active)duel.overlay(ctx,w,h,screen,pos,forward,yaw)
 if(clock<hudDue)return
+$('rollL').classList.toggle('on',spin<0)
+$('rollR').classList.toggle('on',spin>0)
 hudDue=clock+.05
 if(zone>=3)label('place',mapStatus||Math.round(pos.y-max(0,ground(pos.x,pos.z)))+' M AGL')
 
@@ -781,7 +762,7 @@ label('wx',live?'Live · '+report.temperature+'°C · '+report.speed+' KM/H':(ch
 let deg=(yaw*180/pi%360+360)%360;label('hd',''+String(Math.round(deg)%360).padStart(3,'0')+'°')
 if(lastHeading===Math.round(deg))return;lastHeading=Math.round(deg);$('tape').innerHTML=Array.from({length:9},(_,i)=>{let k=Math.round(deg/15)+i-4,a=(k+24)%24;return '<span style="left:calc(50% + '+(k*15-deg)*4.4+'px)">'+(['N','NE','E','SE','S','SW','W','NW'][a/3]||a*15)+'</span>'}).join('')
 }
-function loop(now){let raw=max(0,(now-last)/1000);last=now;if(gain){gain.gain.value=mute||paused||!playing?0:.027;engine(aircraft(),speed,telemetry.turbo)}
+function loop(now){let raw=max(0,(now-last)/1000);last=now;if(gain){gain.gain.value=mute||paused||!playing?0:.027;engine(aircraft(),speed,telemetry.turbo,telemetry.buffet,telemetry.heave)}
 if(tour.active){plane.visible=true;tour.draw(min(raw,.1));requestAnimationFrame(loop);return}
 if(!playing){
  if(toast>0&&(toast-=raw)<=0)$('msg').textContent=''

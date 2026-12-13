@@ -55,7 +55,7 @@ export function propulsion(scene,plane){
   })
   glow.opacity=.7+.15*Math.sin(clock*22)
   for(const {sign,p,m,tip} of trails){
-   const intensity=active&&!spec.heli?clamp((Math.abs(state.gLoad||1)-1.15)*.47+wet*.37+(boost?.27:0)-.19):0
+   const intensity=active&&!spec.heli?clamp((Math.abs(state.gLoad||1)-1.15)*.47+wet*.37+(state.buffet||0)*.32+(boost?.27:0)-.19):0
    if(!intensity||dt>.16){m.visible=false;continue}
    tip.set(sign*([7,7,7.6,3.3,0,4,7,0,5.4,0,5.2,5.3,5.1,4.7,5.7,7,3.9][spec.id]),0,1.3).applyQuaternion(plane.quaternion).add(plane.position)
    if(!m.visible)for(let j=0;j<p.count;j++)p.setXYZ(j,tip.x,tip.y,tip.z)
@@ -75,13 +75,13 @@ export function soundscape(ac,master){
  tone.type='sine';base.type='sawtooth';mix.gain.value=.43
  base.start();tone.start();air.start()
  let last=-1
- return (spec,speed,boost)=>{
+ return (spec,speed,boost,buffet=0,heave=0)=>{
   const r=clamp(speed/spec.cruise,0,2),t=ac.currentTime
   if(last!==spec.id){last=spec.id;base.type=spec.heli?'square':spec.role==='Classic'?'triangle':'sawtooth'}
   const f=spec.heli?17+spec.id*.44+r*3:spec.role==='Classic'?38+r*30:24+spec.id*1.7+r*31
   base.frequency.setTargetAtTime(f,t,.14)
   tone.frequency.setTargetAtTime(f*(spec.heli?4:spec.role==='Classic'?2:4.03+spec.response),t,.18)
   filter.frequency.setTargetAtTime(220+380*r+(boost?900:0),t,.22)
-  airGain.gain.setTargetAtTime((spec.heli?.54:1.4)*r+(boost?1.5:0),t,.17)
+  airGain.gain.setTargetAtTime(buffet*(.8+.11*Math.min(4,Math.abs(heave)))+(spec.heli?.54:1.4)*r+(boost?1.5:0),t,.17)
  }
 }

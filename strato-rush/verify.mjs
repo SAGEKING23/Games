@@ -1,5 +1,5 @@
-import * as T from './dist/three.module.min.js'
-import {opponents,specs} from './dist/flight.js'
+import * as T from './dist/client/three.module.min.js'
+import {opponents,specs} from './dist/client/flight.js'
 import assert from 'node:assert/strict'
 const {sin,cos}=Math
 let checks=0
@@ -21,16 +21,16 @@ for(let zone=0;zone<3;zone++){
 }
 assert(specs.every(s=>s.boost>s.cruise))
 console.log(checks,'gate crossings passed')
-import {airfieldHeight,touchdown,career} from './dist/airport.js'
+import {airfieldHeight,touchdown,career} from './dist/client/airport.js'
 for(let z=350;z<=1450;z+=10)for(let x=-42;x<=42;x++)assert.equal(airfieldHeight(x,z,1120),7)
 assert.equal(touchdown(0,1280,52,-.1,0,0,true),'Rollout')
 for(let bad of [[50,1280,52,-.1,0,0,true],[0,1280,52,-.1,0,0,false],[0,1280,92,-.1,0,0,true],[0,1280,52,-.3,0,0,true]])assert.notEqual(touchdown(...bad),'Rollout')
 let elements={};let $=id=>elements[id]??={}
 let profile=career($);profile.award(120);$('mod0').onclick();assert.equal(profile.mods[0],1);assert.equal($('balance').textContent,'20 CR');$('mod1').onclick();assert.equal(profile.mods[1],0)
 console.log('Airport and progression checks passed')
-import {league} from './dist/league.js'
-import {grade} from './dist/city.js'
-import {build} from './dist/terrain.js'
+import {league} from './dist/client/league.js'
+import {grade} from './dist/client/city.js'
+import {build} from './dist/client/terrain.js'
 let memo=new Map(),storage={getItem:k=>memo.get(k),setItem:(k,v)=>memo.set(k,v)}
 let cup=league(storage)
 assert.equal(cup.complete(2,0,1,68),0)
@@ -50,7 +50,7 @@ for(let i=0;i<3;i++){
 }
 assert.equal(grade(-1000,-1200,1000),12)
 console.log('Championship progress, damage, repairs and tile boundaries passed')
-import {jobs,taxi,north} from './dist/routes.js'
+import {jobs,taxi,north} from './dist/client/routes.js'
 let orders=jobs(storage)
 for(let zone=0;zone<3;zone++){
  for(let i=0;i<3;i++){
@@ -72,7 +72,7 @@ for(let fps of [15,30,60,120]){
  assert.equal(b.phase,'Overrun')
 }
 console.log('Taxi, takeoff, runway overrun, northern fields and 9 cargo assignments passed')
-import {governor,meter,pack} from './dist/performance.js'
+import {governor,meter,pack} from './dist/client/performance.js'
 let scale=governor()
 assert.equal(scale(1,18),.7)
 assert.equal(scale(.4,10),.4)
@@ -97,7 +97,7 @@ assert.equal(combined.geometry.index.count,72)
 assert.equal(combined.geometry.attributes.color.getY(24),1)
 console.log('Adaptive resolution, timing and mesh batching passed')
 
-import {dynamics,chaseRig,patrol} from './dist/motion.js'
+import {dynamics,chaseRig,patrol} from './dist/client/motion.js'
 for(let zone=0;zone<3;zone++){
  const fine=build(-1,-1,zone).position,far=build(0,-1,zone,4).position
  assert.equal(far.length,169*3)
@@ -141,7 +141,7 @@ import {gunzipSync} from 'node:zlib'
 assert.equal(new Set(specs.map(s=>s.id)).size,17)
 assert.equal(specs.filter(s=>s.heli).length,3)
 for(const s of specs){
- const data=gunzipSync(readFileSync(new URL('./dist/fleet/'+s.id+'.bin',import.meta.url)))
+ const data=gunzipSync(readFileSync(new URL('./dist/client/fleet/'+s.id+'.bin',import.meta.url)))
  let offset=data.indexOf(10)+1
  const groups=JSON.parse(data.subarray(0,offset).toString())
  assert.equal(groups.some(row=>row[4].some(Boolean)),s.heli)
@@ -165,11 +165,11 @@ assert.equal(league(storage).state.health[16],80)
 assert.equal(league(storage).state.health[1],100)
 console.log('17 aircraft, geometry, WebP payloads, rotor groups and hull persistence passed')
 
-import {regions,landscapeZA,rescueStep} from './dist/regions.js'
+import {regions,landscapeZA,rescueStep} from './dist/client/regions.js'
 const network=globalThis.fetch,loadTexture=T.TextureLoader.prototype.loadAsync
-globalThis.fetch=async path=>new Response(readFileSync(new URL('./dist/'+path,import.meta.url)))
+globalThis.fetch=async path=>new Response(readFileSync(new URL('./dist/client/'+path,import.meta.url)))
 T.TextureLoader.prototype.loadAsync=async()=>new T.Texture()
-const game=readFileSync(new URL('./dist/game.js',import.meta.url),'utf8')
+const game=readFileSync(new URL('./dist/client/game.js',import.meta.url),'utf8')
 const testApproach=new Function('area','T','dynamics','spec','down','stop','wind',`
 "use strict"
 const rank={wind:1,boost:1},sortie=null,strip=area.desc.strips[0],mode=6,ground=area.ground,aircraft=()=>spec,flight=dynamics(),direction=new T.Vector3(),pos=new T.Vector3(strip.x-1950*strip.u,area.field.height+150,strip.z-1950*strip.v)
@@ -220,7 +220,7 @@ assert(measure(specs[0],100,0,.7).turn>measure(specs[0],180,0,.7).turn)
 assert(measure(specs[0],48,3000).stall>measure(specs[0],48,0).stall)
 assert(measure(specs[0],45,0,.9).stall>measure(specs[0],45,0).stall)
 console.log('6 real terrain grids, route clearance, hover objectives and density response passed')
-import {localWeather} from './dist/weather.js'
+import {localWeather} from './dist/client/weather.js'
 const sample={temperature_2m:19,wind_speed_10m:36,wind_direction_10m:90,cloud_cover:71,precipitation:.25,weather_code:61,time:'2026-12-12T12:00'}
 const now=Date.parse(sample.time+'Z')
 globalThis.fetch=async()=>Response.json({current:sample})
@@ -235,7 +235,7 @@ assert.equal(offline.status,'Simulated')
 globalThis.fetch=network
 console.log('51 assisted landings, gear failures, weather cache and offline fallback passed')
 
-import {cockpitArt, layouts} from './dist/cockpits.js'
+import {cockpitArt, layouts} from './dist/client/cockpits.js'
 assert.equal(new Set(specs.map(s=>JSON.stringify(layouts[s.id]))).size,17)
 let depth=0
 const mock=new Proxy({
@@ -251,11 +251,11 @@ for(const spec of specs){
 }
 console.log('17 unique instrument layouts passed drawing checks at two screen sizes')
 
-import {tiers,passport,routeMission} from './dist/missions.js'
-import {separateGear,gearPose,stance} from './dist/gear.js'
-import {volume} from './dist/scenery.js'
+import {tiers,passport,routeMission} from './dist/client/missions.js'
+import {separateGear,gearPose,stance} from './dist/client/gear.js'
+import {volume} from './dist/client/scenery.js'
 for(const id of Object.keys(stance)){
- const bytes=gunzipSync(readFileSync(new URL('./dist/fleet/'+id+'.bin',import.meta.url)))
+ const bytes=gunzipSync(readFileSync(new URL('./dist/client/fleet/'+id+'.bin',import.meta.url)))
  let cursor=bytes.indexOf(10)+1
  const model=new T.Group()
  let total=0
@@ -336,3 +336,117 @@ for(const spec of specs){
  assert.equal(result,'win',spec.name)
 }
 console.log('All SA mission routes fit the map and all 17 aircraft can climb and complete Sky Survey')
+
+import {gridIndex,refine} from './dist/client/surface.js'
+import {layout} from './dist/client/finishes.js'
+for(const n of [12,96,128])for(const k of n===12?[1,2]:[1,2,4,8]){
+ const ids=gridIndex(n,k).array,row=n+1
+ const used=new Set(ids)
+ for(let i=0;i<=n;i++)for(const j of [i,n*row+i,i*row,i*row+n])assert(used.has(j))
+ let area=0
+ for(let i=0;i<ids.length;i+=3){
+  const a=ids[i],b=ids[i+1],c=ids[i+2]
+  assert(Math.max(a,b,c)<row*row)
+  const twice=(c%row-a%row)*(Math.floor(b/row)-Math.floor(a/row))-(b%row-a%row)*(Math.floor(c/row)-Math.floor(a/row))
+  assert(twice>0)
+  area+=twice
+ }
+ assert.equal(area,n*n*2)
+}
+for(let zone=0;zone<3;zone++){
+ const near=build(-1,-1,zone,.5).position,far=build(0,-1,zone,4).position
+ assert.equal(near.length,97*97*3)
+ for(let i=0;i<=96;i++){
+  const j=Math.floor(i/8),a=far[j*39+1],b=far[Math.min(12,j+1)*39+1]
+  assert(Math.abs(near[(i*97+96)*3+1]-(a+(b-a)*(i%8)/8))<.001)
+ }
+}
+const sourceDEM=Float32Array.from({length:513**2},(_,i)=>100*Math.sin(i*.02))
+const denseDEM=refine(sourceDEM)
+assert(denseDEM.every(Number.isFinite))
+for(let i=0;i<sourceDEM.length;i++)assert.equal(denseDEM[2050*Math.floor(i/513)+2*(i%513)],sourceDEM[i])
+for(const size of [2048,4096]){
+ const slots=layout([1024,512,512,256,128,1].map(width=>({width,height:width})),size)
+ assert.equal(slots.length,6)
+ for(const a of slots){
+  assert(a.x>=0&&a.y>=0&&a.w>0&&a.h>0&&a.x+a.w<=size&&a.y+a.h<=size)
+  for(const b of slots)if(a!==b)assert(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y)
+ }
+}
+console.log('Terrain LOD coverage, mixed-resolution seams, DEM preservation and 2K/4K paint packing passed')
+
+import {bakeField,radiance,lighting} from './dist/client/radiance.js'
+import {ocean} from './dist/client/ocean.js'
+import {daylight} from './dist/client/avionics.js'
+const gridData=new Uint16Array(433*433*4)
+const fieldHeight=(i,j)=>T.DataUtils.fromHalfFloat(gridData[4*(433*j+i)])
+const probeArea={ground:(x,z)=>x*.01+z*.02-4,albedo:new T.Texture()}
+bakeField(gridData,probeArea,null,0,0)
+assert.equal(fieldHeight(216,216),-4)
+assert.equal(fieldHeight(0,0),-247)
+assert.equal(fieldHeight(432,432),239)
+const testTiles=new Map()
+for(const stride of [.5,4]){
+ const geom=new T.BufferGeometry()
+ const buffers=build(1,-2,1,stride)
+ for(const key of ['position','color'])geom.setAttribute(key,new T.BufferAttribute(buffers[key],3))
+ const m=new T.Mesh(geom);m.position.set(1800,0,-3600);testTiles.set('1,-2',m)
+ bakeField(gridData,null,testTiles,1800,-3600)
+ assert(Math.abs(fieldHeight(216,216)-geom.attributes.position.getY((geom.attributes.position.count-1)/2))<1)
+ assert.equal(fieldHeight(10,10),0)
+}
+const oceanMesh=ocean(new T.Texture())
+daylight([],oceanMesh)(1,0,0)
+assert(oceanMesh.material.uniforms.day.value>.95)
+assert(oceanMesh.geometry.attributes.position.count===257**2)
+let passes=0,output=null
+const testLighting=radiance({setRenderTarget(t){output=t},render(s){
+ assert.notEqual(output.texture,s.children[0].material.uniforms.previous.value)
+ passes++
+}})
+const runLight=mode=>testLighting(probeArea,null,0,0,3,0,mode,{position:new T.Vector3(1,1,-1),intensity:2})
+for(const mode of [0,1,2]){
+ passes=0
+ for(let i=0;i<52;i++)runLight(mode)
+ assert.equal(passes,[0,12,48][mode])
+ assert.equal(output,null)
+ assert.equal(lighting.traceLevel.value,mode)
+}
+const detailFile=readFileSync(new URL('./dist/client/biomes.png',import.meta.url))
+assert.equal(detailFile.readUInt32BE(16),2048)
+assert.equal(detailFile.readUInt32BE(20),2048)
+console.log('Ocean geometry, daylight, 2K materials, survey and streamed light fields, GI accumulation and mode switches passed')
+
+// Assisted barrel rolls must follow the same arc across display rates.
+for(const spec of specs){
+ const f=dynamics(),v=spec.cruise
+ assert(!f.startRoll(1,spec,v,20))
+ assert(!f.startRoll(1,spec,v*.5,500))
+ if(spec.heli){assert(!f.startRoll(1,spec,v,500));continue}
+ for(const dir of [-1,1])for(const hz of [30,60,120]){
+  f.reset()
+  assert(f.startRoll(dir,spec,v,500))
+  assert(!f.startRoll(-dir,spec,v,500))
+  let x=0,y=0,peak=0,angle=0,s={bank:0,pitch:0,speed:v}
+  for(let i=0;i<7*hz&&f.inRoll;i++){
+   s=f.advance(1/hz,spec,s.speed,s.bank,s.pitch,0,0,v,false,false)
+   assert(Number.isFinite(s.forward)&&s.forward>0)
+   x+=s.side/hz;y+=s.climb/hz
+   peak=Math.max(peak,y);angle=Math.max(angle,s.spin*dir)
+   if(i===1)assert(x*dir>0)
+  }
+  assert(!f.inRoll&&s.spin===0&&angle>6.27&&peak>7&&s.speed<v)
+  assert(Math.abs(x)<.01&&Math.abs(y)<.01)
+ }
+}
+const airSample=(speed,heading,wind,windZ)=>{
+ const f=dynamics()
+ let state
+ for(let i=0;i<360;i++)state=f.advance(1/120,specs[0],speed,0,0,0,0,speed,false,false,{heading,wind,windZ})
+ return state
+}
+const calm=airSample(100,0,0,0),fastAir=airSample(170,0,0,0)
+assert(fastAir.buffet>calm.buffet&&fastAir.pressure>calm.pressure)
+assert(airSample(100,0,10,0).drift>9)
+assert(airSample(100,Math.PI/2,0,-10).windSouth< -9)
+console.log('Both roll directions, 14 fixed-wing aircraft, three frame rates, wind axes and pressure response passed')

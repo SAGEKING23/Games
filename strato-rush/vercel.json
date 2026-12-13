@@ -1,0 +1,11 @@
+{
+  "framework": null,
+  "buildCommand": "node build-vercel.mjs",
+  "outputDirectory": "dist/client",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/bridge?route=:path*"
+    }
+  ]
+}

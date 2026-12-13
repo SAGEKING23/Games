@@ -21,7 +21,7 @@ function tile(X,Z,stride){
 const steps=48/stride,row=steps+1
 let g=new T.PlaneGeometry(size,size,steps,steps);g.rotateX(-Math.PI/2);let p=g.attributes.position,colors=new Float32Array(p.count*3),c=new T.Color()
 for(let i=0;i<p.count;i++){let x=X*size+p.getX(i),z=Z*size+p.getZ(i),y=land(x,z);if(i%row===0||i%row===steps||i<row||i>=row*steps){
-let edge=i%row===0||i%row===steps,t=(edge?floor(i/row):i%row)*stride%8/8,a=t*300,b=300-a
+let edge=i%row===0||i%row===steps,t=(edge?floor(i/row):i%row)*stride%4/4,a=t*150,b=150-a
 y=edge?mix(land(x,z-a),land(x,z+b),t):mix(land(x-a,z),land(x+b,z),t)
 }p.setY(i,y);g.attributes.uv.setXY(i,(x+y*.44)/245,(z-y*.6)/245)}
 g.computeVertexNormals()

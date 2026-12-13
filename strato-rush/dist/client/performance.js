@@ -56,43 +56,37 @@ export function precipitation(scene){
 
 // Ray-march the distant sky in a separate buffer. Project the current camera
 // every frame so it follows rapid turns, without blurring nearby objects.
+// A single current-frame buffer. Never reproject distant cloud pixels onto moving banks.
 export function skyPass(renderer,sky,material){
- const buffers=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false}))
- const u=material.uniforms,rotation=new T.Quaternion()
- let frame=0,lastTime=-Infinity,lastStorm=0,lastDay=0
- Object.assign(u,{historyMap:{value:null},previousView:{value:new T.Matrix4()},blendHistory:{value:0},jitter:{value:0}})
- material.fragmentShader='uniform sampler2D historyMap;uniform mat4 previousView;uniform float blendHistory,jitter;\n'+material.fragmentShader.replace('float(i)+.5','float(i)+jitter')
- material.fragmentShader=material.fragmentShader.slice(0,material.fragmentShader.lastIndexOf('}'))+`
-  vec4 old=previousView*vec4(d,0.);
-  vec2 uv=old.xy/max(.001,old.w)*.5+.5;
-  if(blendHistory>0. && old.w>0. && all(greaterThan(uv,vec2(.002))) && all(lessThan(uv,vec2(.998)))){
-   vec3 prior=texture2D(historyMap,uv).rgb;
-   float rejection=smoothstep(.045,.23,length(prior-gl_FragColor.rgb));
-   gl_FragColor.rgb=mix(gl_FragColor.rgb,prior,blendHistory*(1.-rejection));
-  }
- }`
+ const target=new T.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false})
  const pass=new T.Scene(),dome=new T.Mesh(sky.geometry,material)
  pass.add(dome)
  const composite=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
- uniforms:{clouds:{value:null},extent:{value:new T.Vector2()}},
- vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'uniform sampler2D clouds;uniform vec2 extent;void main(){gl_FragColor=texture2D(clouds,gl_FragCoord.xy/extent);}'})
- return (camera,high,time,low)=>{
-  const target=buffers[frame%2],previous=buffers[1-frame%2]
+  uniforms:{clouds:{value:target.texture},extent:{value:new T.Vector2()},texel:{value:new T.Vector2()}},
+  vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform sampler2D clouds;
+  uniform vec2 extent,texel;
+  void main(){
+   vec2 p=gl_FragCoord.xy/extent;
+   vec3 c=texture2D(clouds,p).rgb;
+   vec3 a=texture2D(clouds,p+vec2(texel.x,0.)).rgb;
+   vec3 b=texture2D(clouds,p-vec2(texel.x,0.)).rgb;
+   vec3 e=texture2D(clouds,p+vec2(0.,texel.y)).rgb;
+   vec3 f=texture2D(clouds,p-vec2(0.,texel.y)).rgb;
+   vec3 delta=c-(a+b+e+f)*.25;
+   float edge=smoothstep(.08,.36,length(a-b)+length(e-f));
+   gl_FragColor=vec4(c+clamp(delta*mix(-.65,.24,edge),vec3(-.065),vec3(.065)),1.);
+  }`})
+ return (camera,high,low)=>{
   const size=renderer.getDrawingBufferSize(composite.uniforms.extent.value)
-  const scale=Math.min(high?.62:low?.32:.44,(high?1350:860)/Math.max(size.x,size.y))
+  const scale=Math.min(high?.82:low?.56:.63,(high?1800:low?720:1120)/Math.max(size.x,size.y))
   target.setSize(Math.max(1,Math.round(size.x*scale)),Math.max(1,Math.round(size.y*scale)))
-  const reuse=previous.width===target.width&&previous.height===target.height&&
-    time-lastTime<.12&&rotation.angleTo(camera.quaternion)<.19&&
-    camera.position.distanceToSquared(dome.position)<400&&Math.abs(lastStorm-u.storm.value)<.05&&
-    Math.abs(lastDay-u.day.value)<.04&&u.bolt.value===0
-  u.historyMap.value=previous.texture;u.blendHistory.value=reuse?.64:0
-  u.jitter.value=reuse?(.5+frame*.61803399)%1:.5
+  composite.uniforms.texel.value.set(1/target.width,1/target.height)
   dome.position.copy(camera.position)
-  renderer.setRenderTarget(target);renderer.render(pass,camera);renderer.setRenderTarget(null)
-  u.previousView.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
-  lastTime=time;lastDay=u.day.value;lastStorm=u.storm.value;rotation.copy(camera.quaternion)
-  composite.uniforms.clouds.value=target.texture;sky.material=composite;frame++
+  renderer.setRenderTarget(target)
+  renderer.render(pass,camera)
+  renderer.setRenderTarget(null)
+  sky.material=composite
  }
 }
 

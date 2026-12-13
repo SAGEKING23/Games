@@ -116,7 +116,8 @@ export function displays(){
   html('boostText','BOOST // '+Math.round(boost*100)+'% &nbsp; <b>'+(lock?'Charging':t.turbo?'Active':'Ready')+'</b>')
   el('boostBar').firstChild.style.width=boost*100+'%'
   html('loads','Hull '+health+'%<br>G-force '+(t.gLoad??1).toFixed(1)+' G')
-  html('windInfo',el('wx').textContent+'<br>'+fmt(agl)+' M AGL')
+  const cross=Math.round((t.cross||0)*3.6)
+  html('windInfo',el('wx').textContent+'<br>'+fmt(agl)+' M AGL'+(Math.abs(cross)>=2?'<br>Crosswind '+(cross<0?'L ':'R ')+Math.abs(cross)+' km/h':''))
   html('flightData',stats([['Airspeed',fmt(v)+' km/h'],['Altitude',fmt(alt)+' m'],['Aircraft',spec.name]]))
   html('objective','Objective<br>'+objective+stats([['Thrust',power+'%']]))
   el('sector').textContent=goal?.name||sector

@@ -1,3 +1,4 @@
+import {refine,gridIndex,terrainMaterial} from './surface.js'
 import {airfield,airports} from './airfields.js'
 import {populate} from './life.js'
 import * as T from './three.module.min.js'
@@ -8,9 +9,10 @@ export const regions=[
 ]
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),step=16200/512
 export function elevation(grid,x,z){
- const a=clamp(x/step+256,0,511.999),b=clamp(z/step+256,0,511.999)
- const i=Math.floor(a)+513*Math.floor(b),u=a%1,v=b%1
- return u+v<=1?grid[i]*(1-u-v)+grid[i+1]*u+grid[i+513]*v:grid[i+514]*(u+v-1)+grid[i+1]*(1-v)+grid[i+513]*(1-u)
+ const factor=grid.length===1025**2?2:1,row=512*factor+1
+ const a=clamp((x/step+256)*factor,0,row-1.001),b=clamp((z/step+256)*factor,0,row-1.001)
+ const i=Math.floor(a)+row*Math.floor(b),u=a%1,v=b%1
+ return u+v<=1?grid[i]*(1-u-v)+grid[i+1]*u+grid[i+row]*v:grid[i+row+1]*(u+v-1)+grid[i+1]*(1-v)+grid[i+row]*(1-u)
 }
 export function rescueStep(task,dt,d,above,speed,hover){
  const ok=hover&&speed<5&&d<85&&above>=12&&above<=68
@@ -27,36 +29,37 @@ export async function landscapeZA(desc){
  const path='./za/'+desc.key
  const [grid,blocks,map,life]=await Promise.all([binary(path+'.dem.bin'),binary(path+'.city.bin'),new T.TextureLoader().loadAsync(path+'.webp'),fetch(path+'.life.json').then(r=>r.json())])
  if(grid.length!==513**2||blocks.length%6)throw Error('Map incomplete')
- map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- const group=new T.Group(),mat=new T.MeshLambertMaterial({map}),ground=(x,z)=>elevation(grid,x,z)
- const field=airfield(desc,grid,ground,group),habitat=populate(group,ground,field,life)
+ map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+ // Keep printed map detail on the instruments, independent of the terrain sampler.
+ let chart=null
+ if(typeof Image!=='undefined' && ['cape','cpt','pretoria','pry'].includes(desc.key)){
+  chart=new Image()
+  chart.src=path+'.chart.webp'
+ }
+ let heights=grid
+ const group=new T.Group(),mat=terrainMaterial(map),ground=(x,z)=>elevation(heights,x,z)
+ const field=airfield(desc,grid,ground,group)
+ heights=refine(grid)
+ const habitat=populate(group,ground,field,life)
  const land=[],cities=[],cells=new Map(),solids=new Map()
- // Identical edges on the near and far meshes prevent cracks at LOD changes.
- const indices=[1,2,4].map(k=>{
-  const ids=[]
-  for(let z=0;z<64;z+=k)for(let x=0;x<64;x+=k){
-   const a=z*65+x,b=a+k,c=a+65*k,d=c+k
-   const ring=[a]
-   if(x===0)for(let j=1;j<k;j++)ring.push(a+65*j)
-   ring.push(c)
-   if(z+k===64)for(let j=1;j<k;j++)ring.push(c+j)
-   ring.push(d)
-   if(x+k===64)for(let j=1;j<k;j++)ring.push(d-65*j)
-   ring.push(b)
-   if(z===0)for(let j=1;j<k;j++)ring.push(b-j)
-   if(ring.length===4)ids.push(a,c,b,b,c,d)
-   else for(let j=0;j<ring.length;j++)ids.push(a+33*k,ring[j],ring[(j+1)%ring.length])
-  }
-  return new T.Uint16BufferAttribute(ids,1)
- })
+ const indices=[1,2,4,8].map(k=>gridIndex(128,k))
+ const normal=new T.Vector3()
  for(let j=0;j<8;j++)for(let i=0;i<8;i++){
-  const geo=new T.PlaneGeometry(2025,2025,64,64).rotateX(-Math.PI/2)
+  const geo=new T.PlaneGeometry(2025,2025,128,128).rotateX(-Math.PI/2)
   const x=(i-3.5)*2025,z=(j-3.5)*2025
-  for(let k=0;k<4225;k++){
-   const u=i*64+k%65,v=j*64+Math.floor(k/65)
-   geo.attributes.position.setY(k,grid[u+513*v]);geo.attributes.uv.setXY(k,u/512,1-v/512)
+  const shade=new Float32Array(129*129*3)
+  for(let k=0;k<129*129;k++){
+   const u=i*128+k%129,v=j*128+Math.floor(k/129),id=u+1025*v
+   const y=heights[id],l=heights[id-(u?1:0)],r=heights[id+(u<1024?1:0)]
+   const a=heights[id-(v?1025:0)],b=heights[id+(v<1024?1025:0)]
+   geo.attributes.position.setY(k,y);geo.attributes.uv.setXY(k,u/1024,1-v/1024)
+   normal.set(l-r,step,a-b).normalize().toArray(geo.attributes.normal.array,3*k)
+   // Sample the adjacent slopes to darken concave terrain.
+   const occlusion=clamp((l+r+a+b-4*y)*.019,0,.23)
+   shade.fill(1.18-occlusion,3*k,3*k+3)
   }
-  geo.computeVertexNormals();geo.setIndex(indices[0])
+  geo.setAttribute('color',new T.BufferAttribute(shade,3))
+  geo.setIndex(indices[1])
   const m=new T.Mesh(geo,mat);m.position.set(x,0,z);land.push(m);group.add(m)
  }
  const geo=new T.BoxGeometry(),wall=new T.MeshLambertMaterial({color:0xffffff})
@@ -99,16 +102,16 @@ export async function landscapeZA(desc){
   }
   return y
  }
- let lastX=Infinity,lastZ=Infinity,lastLow
- return {group,ground,obstacle,desc,field,image:map.image,update(p,low,t=0){
-  const refresh=lastLow!==low||(p.x-lastX)**2+(p.z-lastZ)**2>3600
+ let lastX=Infinity,lastZ=Infinity,lastLow,lastHigh
+ return {group,ground,obstacle,desc,field,albedo:map,get image(){return chart?.naturalWidth?chart:map.image},update(p,low,t=0,high=false){
+  const refresh=lastHigh!==high||lastLow!==low||(p.x-lastX)**2+(p.z-lastZ)**2>3600
   habitat.update(p,low,t,refresh)
   if(!refresh)return
-  lastX=p.x;lastZ=p.z;lastLow=low
+  lastX=p.x;lastZ=p.z;lastLow=low;lastHigh=high
   for(const m of land){
    const d=Math.hypot(m.position.x-p.x,m.position.z-p.z)
    m.visible=d<(low?6450:11000)
-   const next=indices[d<(low?1150:3100)?0:d<(low?2350:5200)?1:2]
+   const next=indices[d<(low?0:high?3450:2300)?0:d<(low?1550:high?5700:3800)?1:d<(low?3200:6800)?2:3]
    if(m.geometry.index!==next)m.geometry.setIndex(next)
   }
   for(const m of cities){
@@ -124,7 +127,7 @@ export async function landscapeZA(desc){
  }}
 }
 
-// North-up moving map. Reuse the decoded surface map and draw only a small crop.
+// North-up moving map. Use the matching chart or decoded surface map and draw only a small crop.
 export function navigation(ctx,map,p,yaw,task,w,h){
  if(w<720||h<510)return
  const r=Math.min(82,Math.round(h*.089)),scale=r/1750

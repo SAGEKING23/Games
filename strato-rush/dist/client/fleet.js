@@ -1,3 +1,4 @@
+import {aircraftFinish} from './finishes.js'
 import {separateGear} from './gear.js'
 import {rigWings} from './systems.js'
 import * as T from './three.module.min.js'
@@ -72,14 +73,15 @@ export function spin(group,dt){
  for(const m of group.children)if(m.name==='rotor')m.rotation.y+=dt*18
 }
 function release(group){
- for(const m of group.children){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}
+ for(const map of new Set(group.children.map(m=>m.material.map)))map?.dispose()
+ for(const m of group.children){m.geometry.dispose();m.material.dispose()}
 }
-export function selectAircraft(plane){
+export function selectAircraft(plane,renderer,storage){
  const el=id=>document.getElementById(id),air=el('air'),paint=el('paint')
  air.replaceChildren(...fleet.map(s=>new Option(s.name,String(s.id))))
- let spec,current,controls,sequence=0,ready=false
+ let spec,current,controls,paintSheet,sequence=0,ready=false
  try{
-  const saved=JSON.parse(localStorage.getItem('rush-fleet-v8'))
+  const saved=JSON.parse((storage??localStorage).getItem('rush-fleet-v8'))
   if(saved&&fleet.some(s=>s.id===saved.id)){air.value=saved.id;paint.selectedIndex=saved.paint||0}
  }catch{}
  function tint(){
@@ -87,7 +89,7 @@ export function selectAircraft(plane){
    const c=m.material.color.fromArray(m.material.userData.base)
    if(paint.selectedIndex)c.multiply(new T.Color(0xffffff).lerp(new T.Color(paint.value),.62))
   }
-  try{localStorage.setItem('rush-fleet-v8',JSON.stringify({id:spec.id,paint:paint.selectedIndex}))}catch{}
+  try{(storage??localStorage).setItem('rush-fleet-v8',JSON.stringify({id:spec.id,paint:paint.selectedIndex}))}catch{}
  }
  function status(value){
   el('profile').textContent=spec.name+' / '+(value||Math.round(spec.cruise*3.6)+' km/h')
@@ -102,7 +104,10 @@ export function selectAircraft(plane){
    const group=await loadModel(spec.id)
    if(request!==sequence){release(group);return}
    if(current){plane.remove(current);release(current)}
-   current=group;controls=rigWings(group,spec);plane.add(current);tint();ready=true;status('')
+   current=group;controls=rigWings(group,spec)
+   paintSheet=aircraftFinish(group,spec.id,renderer)
+   paintSheet(el('quality').selectedIndex===2)
+   plane.add(current);tint();ready=true;status('')
    air.dispatchEvent(new Event('modelready'))
   }catch(e){
    if(request!==sequence)return
@@ -113,6 +118,7 @@ export function selectAircraft(plane){
  air.onchange=update;paint.onchange=tint;update()
  const active=()=>spec
  active.ready=()=>ready
+ active.setQuality=high=>paintSheet?.(high)
  active.animate=(dt,roll,pitch)=>{
   if(current)spin(current,dt)
   if(controls){
