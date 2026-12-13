@@ -1,0 +1,86 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1,maximum-scale=1,user-scalable=no"><title>Strato Rush</title>
+<style>
+*{box-sizing:border-box;user-select:none;touch-action:none}body{margin:0;background:#327db0;color:white;font-family:Arial,sans-serif;overflow:hidden;--y:#ffda31}canvas,#hud{position:absolute;inset:0;width:100%;height:100%}#hud{pointer-events:none;background:linear-gradient(#09233766,transparent 21%,transparent 70%,#03172588);text-shadow:0 2px 5px #00172985}button,select{pointer-events:auto;color:white;background:#09233688;border:1px solid #ffffff55;cursor:pointer;font: bold 15px Arial;border-radius:7px;padding:11px}button:hover,select:hover{background:#143a54}header,nav,.row,#bottom,#modes{display:flex;align-items:center;gap:10px}header,nav,#mission,#bottom,#launch,#msg,#comp,#touch{position:absolute}header,nav{top:4vh}header,#mission{left:3.3vw}header{font:italic 1000 clamp(21px,2.2vw,40px) Arial;letter-spacing:-1.6px;transform:skew(-4deg)}b,.accent{color:var(--y)}nav{right:3.3vw}nav button{display:grid;place-items:center;width:42px;height:42px;padding:0}svg{fill:currentColor;width:21px;height:21px}header svg{width:48px;height:34px;color:var(--y)}#comp{left:50%;transform:translateX(-50%);top:3vh;text-align:center;width:28vw;max-width:400px;mask-image:linear-gradient(90deg,transparent,black 18% 82%,transparent)}
+#tape{height:33px;font: bold 13px monospace;white-space:pre;overflow:hidden;position:relative}#tape span{position:absolute;transform:translateX(-50%)}#tape:after{content:'';position:absolute;bottom:0;left:0;right:0;height:8px;background:repeating-linear-gradient(90deg,white 0 1px,transparent 1px 11px)}#hd{font:bold 15px monospace;color:var(--y)}
+#mission{top:15vh;border-left:4px solid var(--y);padding:4px 26px 6px 15px;background:linear-gradient(95deg,#06233780,transparent)}small,#msg,#modes,#hint{font:bold 12px Arial;letter-spacing:1.8px;text-transform:uppercase}strong{font:italic 1000 27px Arial;letter-spacing:-1px;display:block}#time{font:bold 16px monospace;margin-top:6px}
+#bottom{left:3.3vw;right:3.3vw;bottom:5vh;justify-content:space-between}#bottom strong{font-size:clamp(30px,4vw,64px);line-height:1.12}#bottom small{font-size:12px;letter-spacing:1.5px}i{font:bold 13px Arial;letter-spacing:1px} .meter{width:14vw;height:6px;background:#ffffff55;mask-image:repeating-linear-gradient(100deg,black 0 6px,transparent 6px 9px);margin:6px 0 10px}.meter div{background:var(--y);height:100%}
+#launch,#msg{left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}#launch{bottom:5vh}#msg{top:19vh;font-size:16px}#modes{justify-content:center;margin:0 auto 13px;font-size:14px}#modes button{background:transparent;border:none;padding:0 8px;font-size:26px;text-shadow:0 2px 5px #012}#go{background:var(--y);color:#112635;transform:skew(-9deg);font:italic 1000 21px Arial;padding:15px 38px;letter-spacing:-.4px;border:0;border-radius:5px;box-shadow:0 5px 22px #071a3040}#go:hover{background:#fff182}#hint{margin-top:18px;letter-spacing:1px;font-size:11px}
+dialog{background:#0a2337f7;color:white;border:1px solid #86b3cf77;border-radius:16px;padding:26px;width:min(420px,95vw)}dialog::backdrop{background:#00122366}dialog .row{justify-content:space-between;margin:15px 0}select,option{background:#163a51}p{line-height:1.55;color:#cee3ef}#back{background:var(--y);color:#123}#touch{bottom:4%;width:100%;display:none;justify-content:space-between;padding:0 5%}#touch button{height:64px;border-radius:50%;width:64px}#stick{width:120px;height:120px;border:2px solid #fff9;border-radius:100%;pointer-events:auto;display:grid;place-items:center;background:#132e4944}#stick div{width:48px;height:48px;background:#fff9;border-radius:100%}[hidden]{display:none!important}
+@media(pointer:coarse){.flying #touch{display:flex}.flying #bottom{bottom:calc(5% + 120px)}#hint{display:none}}
+@media(max-width:760px),(max-height:500px){#comp,#hint{display:none}nav button{width:32px;height:32px}header svg{width:32px}#mission{top:17%;padding:2px 9px}strong{font-size:19px}small,#bottom small,i{font-size:10px;letter-spacing:0}#go{padding:11px 17px;font-size:17px}#modes{font-size:11px;gap:2px;margin-bottom:4px}#bottom strong{font-size:24px}.meter{width:19vw}#msg{top:30%}#wx,#fps{font-size:10px}}
+
+#hangar{position:absolute;right:3.3vw;top:15vh;text-align:right;background:linear-gradient(270deg,#092538a8,transparent);padding:6px 12px 8px 24px;border-right:4px solid var(--y)}
+#hangar button{display:block;margin-left:auto;background:none;border:none;padding:4px 0;font:bold italic 18px Arial;text-shadow:0 2px 4px #142434}#hangar button:hover{color:var(--y)}
+#place{display:block;margin-top:6px}#profile{text-transform:uppercase}
+dialog{max-height:90dvh;overflow:auto;touch-action:pan-y}dialog *{touch-action:pan-y}
+@media(max-width:600px){#hangar{top:17%;padding:2px 7px}#hangar button{font-size:13px}header{gap:3px;font-size:17px}nav{gap:4px}header svg{width:24px}#profile{font-size:9px}}
+@media(max-height:540px){dialog .row{margin:5px 0}dialog{padding:14px}dialog p{font-size:13px;margin:6px 0}dialog select{padding:6px}}
+
+#controls{position:absolute;bottom:4vh;left:50%;transform:translateX(-50%);display:flex;gap:7px;white-space:nowrap}
+#controls button{font-size:13px;text-transform:uppercase;letter-spacing:.6px;background:#081d32ce}
+#controls .on{background:#ffda31;color:#172732}
+#guide{position:absolute;left:50%;top:14%;transform:translateX(-50%);text-align:center;max-width:88%;background:#071f33c9;padding:9px 16px;font:700 14px Arial;border-radius:5px}
+#wallet{display:block;color:#ffda31;letter-spacing:1px}details{border:1px solid #547287;border-radius:8px;padding:12px}summary{cursor:pointer;font-weight:bold}button:disabled{opacity:.5;cursor:default}dialog{width:min(455px,95vw);padding:20px}dialog .row{margin:10px 0}dialog p{margin:10px 0;font-size:14px}dialog select{padding:8px}
+#msg{white-space:normal;width:min(620px,92%);top:23%}
+@media(pointer:coarse){#controls{bottom:2vh}#touch{bottom:7vh}}
+@media(max-width:760px){#controls button{padding:8px;font-size:10px}#controls{bottom:1vh}#guide{top:10%;font-size:11px;padding:6px}#bottom{bottom:9vh}#msg{top:32%;font-size:12px}#wallet{font-size:9px}}
+
+#cup{position:absolute;right:3.3vw;top:calc(15vh + 98px);border-color:#ffda31;color:#ffda31;background:#081e35cf;letter-spacing:.7px;text-transform:uppercase;font-size:12px}
+#hull{display:block;margin-top:9px}#hull.warn{color:#ffb65d}
+#stages section{border-left:3px solid #617689;padding:8px 12px;margin:14px 0;background:#ffffff08}
+#stages section.current{border-color:var(--y);background:#ffda3112}
+#stages section.done{border-color:#56e0bb}
+#stages p{margin:4px 0}#enter{background:var(--y);color:#092338}#series strong{font-size:24px}
+#series .row{flex-wrap:wrap}#repair{color:#7cebd1}
+@media(max-width:760px),(max-height:500px){#cup{top:calc(17vh + 66px);font-size:10px;padding:7px}#hull{margin-top:3px}#series{max-height:88vh}}
+
+#studio{position:absolute;inset:0;background:linear-gradient(#04162980,transparent 24% 67%,#041629ed);text-align:center}
+#spin{position:absolute;inset:0;cursor:grab}
+#showTitle,#showBase{position:absolute;left:50%;transform:translateX(-50%);width:min(95%,700px);pointer-events:none}
+#showTitle{top:5%}#showBase{bottom:5%}#modelName{font-size:clamp(36px,6vw,74px);text-transform:uppercase;letter-spacing:-2px}
+#showBase .row{justify-content:center;margin-top:12px}#showBase button{background:#152c43}#showBase #equip,#tour{color:#122536;background:var(--y)}
+#showBase button:hover{filter:brightness(1.15)}
+#dispatch{display:block;font-size:12px;letter-spacing:1px;text-transform:uppercase;margin-top:7px;color:#ffe784}
+#cargo{position:absolute;right:3.3vw;top:calc(15vh + 148px);text-transform:uppercase;font-size:12px;letter-spacing:.7px}
+#contracts p{margin:8px 0}#contracts section{padding:12px 0;border-top:1px solid #365169}
+#contracts button{font-size:14px}
+#delivery{color:#ffe281}
+@media(max-width:760px),(max-height:500px){#cargo{top:calc(17vh + 105px);padding:7px;font-size:10px}#showBase{bottom:2%}#showBase button{font-size:12px;padding:9px}#showTitle{top:2%}#modelStats{font-size:12px}#showBase small{display:none}#dispatch{font-size:10px;max-width:130px}}
+#perf{position:absolute;top:3px;left:50%;transform:translateX(-50%);font:700 12px monospace;white-space:pre;background:#041b2ccc;padding:4px 9px;border-radius:4px;color:#afffe2}
+#monitor{width:20px;height:20px;accent-color:#ffda31}
+#stats{font:13px/1.5 monospace;color:#a8dfeb}
+
+#showTitle,#showBase{width:min(94vw,1000px)}
+#modelName{display:block;font:italic 900 clamp(23px,4.6vw,62px)/1.12 Arial;letter-spacing:-.045em;margin:6px auto}
+#count,#modelStats,#loading{font:bold 12px/1.4 monospace;letter-spacing:1px;text-transform:uppercase}
+#loading{display:block;color:var(--y);height:20px}
+#lineup{display:flex;gap:5px;overflow-x:auto;pointer-events:auto;touch-action:pan-x;scrollbar-width:thin;padding:4px 0 7px;margin:auto;width:fit-content;max-width:100%}
+#showBase #lineup button{display:grid;place-items:center;min-width:49px;padding:4px 5px;background:#102a40ce;border-color:#9bc6dc55;touch-action:pan-x}
+#lineup img{width:36px;opacity:.75;pointer-events:none}
+#showBase #lineup button[aria-pressed=true]{background:var(--y);border-color:var(--y)}
+#lineup [aria-pressed=true] img{filter:invert(1);opacity:.86}
+#studio #showBase .row{gap:6px}
+#studio #showBase button{white-space:nowrap}
+#air{max-width:67%}
+@media(max-height:590px){#lineup img{width:24px}#showBase #lineup button{min-width:36px}#showBase small:not(#loading){display:none}#loading:empty{display:none}#modelName{font-size:22px;margin:1px}#showBase .row{margin-top:3px}}
+@media(max-width:530px){#studio #showBase button{font-size:11px;padding:9px 7px}#modelStats,#count{font-size:10px;letter-spacing:0}#profile{max-width:36vw;display:block}}
+
+#credit{pointer-events:auto;color:white;position:absolute;right:8px;bottom:4px;background:#081e31ba;padding:3px 6px;font:11px Arial;text-decoration:none;border-radius:4px}
+#area{background:#061e34cc;letter-spacing:1px;font-size:13px;padding:8px 14px;margin-bottom:6px;text-transform:uppercase}
+#area option{color:#fff;background:#122638}
+#guide{pointer-events:none}
+@media(max-width:700px){#credit{font-size:9px}#area{font-size:11px}#guide{max-width:60vw}#launch{bottom:3vh}}
+</style>
+<canvas id="world"></canvas><canvas id="overlay"></canvas><div id="hud"><output id="perf" hidden></output>
+<header><svg viewBox="0 0 52 34"><path d="M0 3H52L26 33l-5-7L36 10H6zm8 11h19l-6 6h-8z"/></svg><span>STRATO<b>RUSH</b></span></header>
+<div id="comp"><div id="tape"></div><div id="hd">▴ 000°</div></div>
+<nav><button id="cam" aria-label="Cockpit view" title="Switch view (C)"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2 6h5l2-3h6l2 3h5v15H2zm10 2a5 5 0 100 10 5 5 0 000-10m0 2a3 3 0 110 6 3 3 0 010-6"/></svg></button><button id="sound" aria-label="Toggle sound"></button><button id="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M10 1h4l1 3 2 1 3-1 2 4-2 2v4l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-4L2 8l2-4 3 1 2-1zm2 7a4 4 0 100 8 4 4 0 000-8"/></svg></button><button id="pause" aria-label="Pause"><svg><path d="M4 3h5v15H4zm8 0h5v15h-5z"/></svg></button></nav>
+<section id="mission"><small class="accent" id="region">Kestrel Isles</small><strong id="progress">GATE 01 / 12</strong><div id="time">00:00.00</div><small id="place" class="accent"></small><small id="hull"></small><span id="dispatch"></span></section><div id="hangar"><small id="profile"></small><button id="customize">HANGAR</button><small id="wallet"></small></div>
+<button id="cargo">Cargo routes</button><button id="cup">Championship</button><div id="guide" hidden></div><div id="controls" hidden><button id="gear">G · Gear</button><button id="brake">B · Brake</button><button id="view">C · View</button></div><div id="msg"></div>
+<div id="bottom"><section><small>Airspeed</small><strong><span id="speed">324</span> <i>KM/H</i></strong><div class="meter"><div id="fuel"></div></div><small id="boost">Boost &nbsp; 100%</small></section><section style="text-align:right"><small>Altitude</small><strong><span id="alt">420</span> <i>M</i></strong><div class="meter"><div id="height"></div></div><small id="wx">Scattered</small></section></div>
+<a id="credit" hidden href="./za/credits.html" target="_blank" rel="noopener">© OpenStreetMap contributors · Sentinel-2 · Open-Meteo ↗</a><div id="launch"><select aria-label="Flight area" id="area"></select><div id="modes"><button id="prev" aria-label="Previous mode">‹</button><span id="mode">Gate race</span><button id="next" aria-label="Next mode">›</button></div><button id="go">START FLIGHT</button><div id="hint">C &nbsp; View &nbsp; · &nbsp; WASD &nbsp; Fly &nbsp; · &nbsp; Shift &nbsp; Boost &nbsp; · &nbsp; Space &nbsp; Fire</div></div>
+<div id="touch"><div id="stick"><div></div></div><div class="row"><button id="fast">Boost</button><button id="fire">Fire</button></div></div></div>
+<dialog id="panel"><div class="row"><strong id="title">FLIGHT DECK</strong><button id="tour">3D showroom</button></div><div class="row">Aircraft<select id="air"><option>Swift · Balanced</option><option>Comet · Speed</option><option>Kite · Agility</option></select></div><div class="row"><span id="integrity"></span><button id="repair">Repair free</button></div><div class="row">Paint<select id="paint"><option value="#ffffff">Original</option><option value="#ec2415">Vermilion</option><option value="#1267e8">Cobalt</option><option value="#06af93">Jade</option><option value="#ffbb0a">Sunburst</option></select></div><div class="row">World<select id="isle"><option>Kestrel Isles</option><option>Ember Coast</option><option>Frost Range</option><option>Cape Town · ZA</option><option>Johannesburg · ZA</option><option>Pretoria · ZA</option><option>Cape Town Intl · CPT</option><option>O.R. Tambo · JNB</option><option>Wonderboom · PRY</option></select></div><div class="row">Weather<select id="weather"><option>Dynamic</option><option>Clear</option><option>Cloudy</option><option>Storm</option><option selected>Live · Open-Meteo (ZA)</option></select></div><div class="row">Time of day<select id="day"><option>Cycle</option><option>Day</option><option>Sunset</option><option>Night</option></select></div><div class="row">Graphics<select id="quality"><option>Adaptive</option><option>Performance</option><option>High</option><option>Balanced</option></select></div><div class="row">Chase camera<select id="follow"><option>Smooth</option><option>Responsive</option><option>Cinematic</option></select></div><details><summary>Fleet upgrades &nbsp; <b id="balance"></b></summary><p>Finish a race, finish a drone hunt or land to earn credits. Each level applies to all aircraft.</p><div class="row">Boost speed +5%<button id="mod0"></button></div><div class="row">Turn rate +5%<button id="mod1"></button></div><div class="row">Recharge +10%<button id="mod2"></button></div></details><p>G lowers gear · B toggles brakes<br>W / ↑ climb · S / ↓ dive · A / D turn<br>Shift boosts · Space fires at drones<br>C switches view · R resets · Esc pauses</p><label class="row">Show FPS and frame time<input type="checkbox" id="monitor"></label><p id="stats"></p><div class="row"><button id="reset">Flight menu</button><button id="back">Resume</button></div></dialog>
+<dialog id="series"><small class="accent">STRATO RUSH</small><div class="row"><strong>CHAMPIONSHIP</strong><b id="points"></b></div><p>Complete the three events in order. Faster times earn more points in the first two events. Race position decides the final score.</p><div id="stages"></div><p id="cupstatus"></p><div class="row"><button id="leave">Back</button><button id="enter">Start event</button></div></dialog><dialog id="contracts"><div class="row"><strong>CARGO ROUTES</strong><button id="returnFlights">Back</button></div><p id="delivery"></p><p>Hold Shift or Boost to taxi and accelerate. Lift off at 170 km/h. Fly north to the second airport and land to earn credits.</p><div id="offers"></div></dialog>
+<div id="studio" hidden><div id="spin"></div><div id="showTitle"><small class="accent" id="count">STRATO RUSH / FLEET</small><strong id="modelName"></strong><div id="modelStats"></div></div><div id="showBase"><small id="loading" role="status"></small><div id="lineup" aria-label="Aircraft selection"></div><small>Drag to orbit · Scroll to zoom</small><div class="row"><button id="earlier" aria-label="Previous aircraft">‹</button><button id="repaint">Paint · <span id="finishName"></span></button><button id="later" aria-label="Next aircraft">›</button><button id="equip">Equip &amp; return</button></div></div></div>
+<script type=module src="./game.js"></script></html>
